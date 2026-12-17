@@ -1,6 +1,6 @@
 import { type KeyboardEvent, useEffect, useRef } from 'react'
 import { worldToScreen } from '../lib/camera'
-import { hasLabel } from '../lib/elements'
+import { hasLabel, isShape } from '../lib/elements'
 import { FONT_FAMILY, LINE_HEIGHT, labelBox, labelLayout, measureText, minHeightForLabel } from '../lib/text'
 import { useCameraStore } from '../store/cameraStore'
 import { useElementsStore } from '../store/elementsStore'
@@ -27,7 +27,7 @@ export function TextEditor() {
     textarea.setSelectionRange(textarea.value.length, textarea.value.length)
   }, [editingId])
 
-  if (!element || element.type === 'line') return null
+  if (!element || !isShape(element)) return null
 
   const { updateElement, stopEditing } = useElementsStore.getState()
   const zoom = camera.zoom

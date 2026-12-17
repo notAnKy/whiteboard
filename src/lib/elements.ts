@@ -37,11 +37,30 @@ export type LineElement = BaseElement & {
   points: number[]
 }
 
-/** Anything that can sit on the board. More kinds (text, arrows, images...) join this list later. */
-export type BoardElement = ShapeElement | LineElement
+/** An arrow end attached to a shape. The end sits on the shape's outline, aimed at its center. */
+export type Binding = { elementId: string }
+
+/** A line with arrowheads whose ends can be attached to shapes, so it follows them when they move. */
+export type ArrowElement = BaseElement & {
+  type: 'arrow'
+  points: number[]
+  start: Binding | null
+  end: Binding | null
+  startHead: boolean
+  endHead: boolean
+}
+
+/** Elements made of points rather than a box. */
+export type LinearElement = LineElement | ArrowElement
+
+/** Anything that can sit on the board. More kinds (images...) join this list later. */
+export type BoardElement = ShapeElement | LinearElement
 
 /** The fields of an element that can be changed after it's made. */
-export type ElementPatch = Partial<Omit<ShapeElement, 'id' | 'type'>> | Partial<Omit<LineElement, 'id' | 'type'>>
+export type ElementPatch =
+  | Partial<Omit<ShapeElement, 'id' | 'type'>>
+  | Partial<Omit<LineElement, 'id' | 'type'>>
+  | Partial<Omit<ArrowElement, 'id' | 'type'>>
 
 export const DEFAULT_STYLE = {
   strokeColor: '#1e1e1e',
@@ -55,8 +74,17 @@ export const STICKY_SIZE = 200
 
 export type Box = { x: number; y: number; width: number; height: number }
 
+export function isLinear(element: BoardElement): element is LinearElement {
+  return element.type === 'line' || element.type === 'arrow'
+}
+
+/** Box-shaped elements: the ones that have text, and that arrows can attach to. */
+export function isShape(element: BoardElement): element is ShapeElement {
+  return !isLinear(element)
+}
+
 export function hasLabel(element: BoardElement): element is ShapeElement & { type: LabelShapeType } {
-  return element.type !== 'line' && element.type !== 'text'
+  return isShape(element) && element.type !== 'text'
 }
 
 /**
@@ -90,7 +118,7 @@ export function snapAngle(start: Point, end: Point, stepDegrees = 15): Point {
 }
 
 /** A line's points as positions on the board. */
-export function linePointsOnBoard(line: LineElement): Point[] {
+export function linePointsOnBoard(line: LinearElement): Point[] {
   const out: Point[] = []
   for (let i = 0; i < line.points.length; i += 2) {
     out.push({ x: line.x + line.points[i], y: line.y + line.points[i + 1] })
@@ -106,7 +134,7 @@ export function linePatchFromPoints(points: Point[]): Pick<LineElement, 'x' | 'y
 
 /** The smallest upright box that holds the whole element, rotation included. */
 export function getElementBounds(element: BoardElement): Box {
-  if (element.type === 'line') {
+  if (isLinear(element)) {
     const points = linePointsOnBoard(element)
     const xs = points.map((p) => p.x)
     const ys = points.map((p) => p.y)
@@ -150,9 +178,16 @@ export function boxContainsPoint(box: Box, p: Point): boolean {
   return p.x >= box.x && p.y >= box.y && p.x <= box.x + box.width && p.y <= box.y + box.height
 }
 
-/** Whether a board point falls inside the element's (possibly rotated) box. Lines have no inside. */
-export function pointInElementBox(element: BoardElement, p: Point): boolean {
-  if (element.type === 'line') return false
+export function elementCenter(element: ShapeElement): Point {
+  return { x: element.x + element.width / 2, y: element.y + element.height / 2 }
+}
+
+/**
+ * Whether a board point falls inside the element's (possibly rotated) box, grown by `margin`
+ * on every side. Lines and arrows have no inside.
+ */
+export function pointInElementBox(element: BoardElement, p: Point, margin = 0): boolean {
+  if (isLinear(element)) return false
   const cx = element.x + element.width / 2
   const cy = element.y + element.height / 2
   // Turn the point backwards by the element's rotation, then check against the upright box.
@@ -161,5 +196,5 @@ export function pointInElementBox(element: BoardElement, p: Point): boolean {
   const dy = p.y - cy
   const lx = dx * Math.cos(angle) - dy * Math.sin(angle)
   const ly = dx * Math.sin(angle) + dy * Math.cos(angle)
-  return Math.abs(lx) <= element.width / 2 && Math.abs(ly) <= element.height / 2
+  return Math.abs(lx) <= element.width / 2 + margin && Math.abs(ly) <= element.height / 2 + margin
 }

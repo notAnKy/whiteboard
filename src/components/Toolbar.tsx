@@ -5,6 +5,7 @@ import {
   Lock,
   LockOpen,
   type LucideIcon,
+  MoveUpRight,
   MousePointer2,
   Slash,
   Square,
@@ -31,9 +32,10 @@ const TOOL_BUTTONS: ToolButton[] = [
   { tool: 'rectangle', label: 'Rectangle', keys: 'R or 2', number: 2, Icon: Square },
   { tool: 'diamond', label: 'Diamond', keys: 'D or 3', number: 3, Icon: Diamond },
   { tool: 'ellipse', label: 'Ellipse', keys: 'O or 4', number: 4, Icon: Circle },
-  { tool: 'line', label: 'Line', keys: 'L or 5', number: 5, Icon: Slash },
-  { tool: 'text', label: 'Text', keys: 'T or 6', number: 6, Icon: Type },
-  { tool: 'sticky', label: 'Sticky note', keys: 'S or 7', number: 7, Icon: StickyNote },
+  { tool: 'arrow', label: 'Arrow', keys: 'A or 5', number: 5, Icon: MoveUpRight },
+  { tool: 'line', label: 'Line', keys: 'L or 6', number: 6, Icon: Slash },
+  { tool: 'text', label: 'Text', keys: 'T or 7', number: 7, Icon: Type },
+  { tool: 'sticky', label: 'Sticky note', keys: 'S or 8', number: 8, Icon: StickyNote },
 ]
 
 const buttonBase = 'relative flex h-9 w-9 items-center justify-center rounded-md transition-colors'

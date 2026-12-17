@@ -1,5 +1,5 @@
 /** Tools that make an element by dragging out its size. */
-export type DrawingTool = 'rectangle' | 'diamond' | 'ellipse' | 'sticky' | 'line'
+export type DrawingTool = 'rectangle' | 'diamond' | 'ellipse' | 'sticky' | 'arrow' | 'line'
 export type Tool = 'hand' | 'select' | 'text' | DrawingTool
 
 export function isDrawingTool(tool: Tool): tool is DrawingTool {
@@ -17,10 +17,12 @@ export const TOOL_SHORTCUTS: Record<string, Tool> = {
   '3': 'diamond',
   o: 'ellipse',
   '4': 'ellipse',
+  a: 'arrow',
+  '5': 'arrow',
   l: 'line',
-  '5': 'line',
+  '6': 'line',
   t: 'text',
-  '6': 'text',
+  '7': 'text',
   s: 'sticky',
-  '7': 'sticky',
+  '8': 'sticky',
 }

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { rerouteArrows } from '../lib/arrows'
 import type { BoardElement, ElementPatch } from '../lib/elements'
 
 type ElementsStore = {
@@ -22,6 +23,17 @@ type ElementsStore = {
   /** Move the selected elements by (dx, dy) board pixels. */
   moveSelected: (dx: number, dy: number) => void
 
+  /**
+   * Arrows among `ids` let go of shapes that aren't among `ids`. Called before moving or resizing
+   * a selection: an arrow dragged on its own comes loose, but one moved together with its shapes stays attached.
+   */
+  detachArrows: (ids: string[]) => void
+  /**
+   * Re-aim attached arrows at temporary versions of some shapes, without saving those shapes.
+   * Used while a resize/rotate is still being dragged, so arrows follow live. Arrows in `skip` are left alone.
+   */
+  previewArrows: (overrides: BoardElement[], skip: string[]) => void
+
   /** Open the text editor on an element. */
   startEditing: (id: string) => void
   /**
@@ -36,20 +48,37 @@ function applyPatches(elements: BoardElement[], patches: Record<string, ElementP
   return elements.map((el) => (el.id in patches ? ({ ...el, ...patches[el.id] } as BoardElement) : el))
 }
 
+/** Every change to the elements goes through here, so attached arrows always follow their shapes. */
+function withArrows(elements: BoardElement[]): { elements: BoardElement[] } {
+  return { elements: rerouteArrows(elements) }
+}
+
+function detachPatches(elements: BoardElement[], ids: string[]): Record<string, ElementPatch> {
+  const moving = new Set(ids)
+  const patches: Record<string, ElementPatch> = {}
+  for (const el of elements) {
+    if (el.type !== 'arrow' || !moving.has(el.id)) continue
+    const start = el.start && !moving.has(el.start.elementId) ? null : el.start
+    const end = el.end && !moving.has(el.end.elementId) ? null : el.end
+    if (start !== el.start || end !== el.end) patches[el.id] = { start, end }
+  }
+  return patches
+}
+
 export const useElementsStore = create<ElementsStore>()((set) => ({
   elements: [],
   selectedIds: [],
   editingId: null,
 
-  addElement: (element) => set((s) => ({ elements: [...s.elements, element] })),
+  addElement: (element) => set((s) => withArrows([...s.elements, element])),
 
-  updateElement: (id, patch) => set((s) => ({ elements: applyPatches(s.elements, { [id]: patch }) })),
+  updateElement: (id, patch) => set((s) => withArrows(applyPatches(s.elements, { [id]: patch }))),
 
-  updateElements: (patches) => set((s) => ({ elements: applyPatches(s.elements, patches) })),
+  updateElements: (patches) => set((s) => withArrows(applyPatches(s.elements, patches))),
 
   removeElement: (id) =>
     set((s) => ({
-      elements: s.elements.filter((el) => el.id !== id),
+      ...withArrows(s.elements.filter((el) => el.id !== id)),
       selectedIds: s.selectedIds.filter((sid) => sid !== id),
     })),
 
@@ -62,17 +91,22 @@ export const useElementsStore = create<ElementsStore>()((set) => ({
   deleteSelected: () =>
     set((s) => {
       const selected = new Set(s.selectedIds)
-      return { elements: s.elements.filter((el) => !selected.has(el.id)), selectedIds: [] }
+      return { ...withArrows(s.elements.filter((el) => !selected.has(el.id))), selectedIds: [] }
     }),
 
   moveSelected: (dx, dy) =>
     set((s) => {
+      const elements = applyPatches(s.elements, detachPatches(s.elements, s.selectedIds))
       const patches: Record<string, ElementPatch> = {}
-      for (const el of s.elements) {
+      for (const el of elements) {
         if (s.selectedIds.includes(el.id)) patches[el.id] = { x: el.x + dx, y: el.y + dy }
       }
-      return { elements: applyPatches(s.elements, patches) }
+      return withArrows(applyPatches(elements, patches))
     }),
+
+  detachArrows: (ids) => set((s) => ({ elements: applyPatches(s.elements, detachPatches(s.elements, ids)) })),
+
+  previewArrows: (overrides, skip) => set((s) => ({ elements: rerouteArrows(s.elements, overrides, new Set(skip)) })),
 
   startEditing: (id) => set({ editingId: id, selectedIds: [] }),
 
@@ -83,7 +117,7 @@ export const useElementsStore = create<ElementsStore>()((set) => ({
       const emptyText = element?.type === 'text' && element.text.trim() === ''
       return {
         editingId: null,
-        elements: emptyText ? s.elements.filter((el) => el.id !== s.editingId) : s.elements,
+        ...withArrows(emptyText ? s.elements.filter((el) => el.id !== s.editingId) : s.elements),
         selectedIds: select && element && !emptyText ? [element.id] : s.selectedIds,
       }
     }),

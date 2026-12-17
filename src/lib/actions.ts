@@ -2,7 +2,7 @@ import { nanoid } from 'nanoid'
 import { useElementsStore } from '../store/elementsStore'
 import { useToolStore } from '../store/toolStore'
 import type { Point } from './camera'
-import { type BoardElement, DEFAULT_STYLE, hasLabel, pointInElementBox } from './elements'
+import { type BoardElement, DEFAULT_STYLE, hasLabel, isShape, pointInElementBox } from './elements'
 import { DEFAULT_FONT_SIZE, measureText } from './text'
 import { isDrawingTool, type Tool } from './tools'
 
@@ -35,13 +35,13 @@ export function createTextAt(point: Point) {
 /**
  * The element whose text a click at `point` should edit: the one clicked on (`hitId`), or else
  * the topmost shape the point is inside of, so you can add a label by clicking in the middle of
- * an unfilled shape. Lines have no text.
+ * an unfilled shape. Lines and arrows have no text.
  */
 export function textTargetAt(point: Point, hitId: string | null): BoardElement | undefined {
   const { elements } = useElementsStore.getState()
   if (hitId) {
     const hit = elements.find((el) => el.id === hitId)
-    return hit && hit.type !== 'line' ? hit : undefined
+    return hit && isShape(hit) ? hit : undefined
   }
   return elements.findLast((el) => hasLabel(el) && pointInElementBox(el, point))
 }

@@ -18,7 +18,7 @@ import { useToolStore } from '../store/toolStore'
 
 type Gesture =
   /** Dragging the selected elements. `origins` is where each one started. */
-  | { kind: 'move'; pointerId: number; start: Point; origins: Map<string, Point> }
+  | { kind: 'move'; pointerId: number; start: Point; origins: Map<string, Point>; moved: boolean }
   /** Dragging a selection box. `keep` is what stays selected (Shift adds to the selection). */
   | { kind: 'marquee'; pointerId: number; start: Point; keep: string[] }
 
@@ -43,7 +43,7 @@ export function useSelectTool(stageRef: RefObject<Konva.Stage | null>) {
       if (ids.includes(el.id)) origins.set(el.id, { x: el.x, y: el.y })
     }
     e.currentTarget.setPointerCapture(e.pointerId)
-    gestureRef.current = { kind: 'move', pointerId: e.pointerId, start, origins }
+    gestureRef.current = { kind: 'move', pointerId: e.pointerId, start, origins, moved: false }
   }
 
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
@@ -102,6 +102,11 @@ export function useSelectTool(stageRef: RefObject<Konva.Stage | null>) {
     if (gesture.kind === 'move') {
       const dx = world.x - gesture.start.x
       const dy = world.y - gesture.start.y
+      if (!gesture.moved && (dx !== 0 || dy !== 0)) {
+        // An arrow dragged without its shapes comes loose from them (a plain click leaves it attached).
+        gesture.moved = true
+        store.detachArrows([...gesture.origins.keys()])
+      }
       const patches: Record<string, ElementPatch> = {}
       for (const [id, origin] of gesture.origins) patches[id] = { x: origin.x + dx, y: origin.y + dy }
       store.updateElements(patches)

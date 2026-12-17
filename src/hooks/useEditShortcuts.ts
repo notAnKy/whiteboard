@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { pickTool } from '../lib/actions'
 import { isTypingTarget } from '../lib/dom'
+import { isShape } from '../lib/elements'
 import { useElementsStore } from '../store/elementsStore'
 
 const ARROWS: Record<string, [number, number]> = {
@@ -42,7 +43,7 @@ export function useEditShortcuts() {
         store.clearSelection()
       } else if (e.key === 'Enter' && store.selectedIds.length === 1) {
         const selected = store.elements.find((el) => el.id === store.selectedIds[0])
-        if (selected && selected.type !== 'line') {
+        if (selected && isShape(selected)) {
           e.preventDefault() // don't type the Enter into the editor that's about to open
           store.startEditing(selected.id)
         }

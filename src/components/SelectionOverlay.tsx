@@ -2,12 +2,14 @@ import type Konva from 'konva'
 import type { KonvaEventObject } from 'konva/lib/Node'
 import { useEffect, useRef } from 'react'
 import { Circle, Layer, Rect, Transformer } from 'react-konva'
+import { findBindTarget } from '../lib/arrows'
 import {
   type BoardElement,
   type Box,
   type ElementPatch,
   hasLabel,
-  type LineElement,
+  isLinear,
+  type LinearElement,
   linePatchFromPoints,
   linePointsOnBoard,
   snapAngle,
@@ -15,6 +17,7 @@ import {
 import { measureText, MIN_FONT_SIZE, minHeightForLabel } from '../lib/text'
 import { ACCENT } from '../lib/theme'
 import { useElementsStore } from '../store/elementsStore'
+import { useUiStore } from '../store/uiStore'
 
 /** Shapes can't be resized smaller than this, in board pixels. */
 const MIN_SIZE = 4
@@ -23,18 +26,17 @@ const CORNER_ANCHORS = ['top-left', 'top-right', 'bottom-left', 'bottom-right']
 const ALL_ANCHORS = [...CORNER_ANCHORS, 'top-center', 'bottom-center', 'middle-left', 'middle-right']
 
 /**
- * After the resize handles change a node, Konva has stretched it with scale/rotation.
- * Turn that into real sizes and positions in the store, and reset the node's scale.
+ * While the resize handles are dragged, Konva stretches the node with scale/rotation.
+ * Work out the real sizes and positions that stretch stands for.
  */
-function bakeTransform(node: Konva.Node, element: BoardElement): ElementPatch {
-  if (element.type === 'line') {
+function readTransform(node: Konva.Node, element: BoardElement): ElementPatch {
+  if (isLinear(element)) {
     // Run each point through the node's transform to get where it ended up on the board.
     const transform = node.getTransform()
     const points = []
     for (let i = 0; i < element.points.length; i += 2) {
       points.push(transform.point({ x: element.points[i], y: element.points[i + 1] }))
     }
-    node.setAttrs({ rotation: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0 })
     return linePatchFromPoints(points)
   }
 
@@ -42,7 +44,6 @@ function bakeTransform(node: Konva.Node, element: BoardElement): ElementPatch {
   const center = node.position()
   const scaleX = Math.abs(node.scaleX())
   const scaleY = Math.abs(node.scaleY())
-  node.setAttrs({ scaleX: 1, scaleY: 1, skewX: 0, skewY: 0 })
   const rotation = node.rotation()
 
   if (element.type === 'text') {
@@ -57,6 +58,13 @@ function bakeTransform(node: Konva.Node, element: BoardElement): ElementPatch {
   // Never squash a shape smaller than its label.
   if (hasLabel(element)) height = Math.max(height, minHeightForLabel({ ...element, width, height }))
   return { x: center.x - width / 2, y: center.y - height / 2, width, height, rotation }
+}
+
+/** After a resize: read the real sizes, then take the stretch off the node (they're in the store now). */
+function bakeTransform(node: Konva.Node, element: BoardElement): ElementPatch {
+  const patch = readTransform(node, element)
+  node.setAttrs({ scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, ...(isLinear(element) && { rotation: 0 }) })
+  return patch
 }
 
 /** Set the cursor on the Konva canvas (it wins over the outer div's cursor while set). */
@@ -74,7 +82,9 @@ type Props = {
 /**
  * Editing controls drawn on top of the board:
  * - Resize and rotate handles around the selection (Konva's Transformer)
- * - For a single selected line: a handle on each end to drag it
+ * - For a single selected line or arrow: a handle on each end to drag it. Dragging an arrow's
+ *   end onto a shape attaches it (hold Ctrl to not attach)
+ * - A highlight around the shape an arrow end is about to attach to
  * - The selection box while you drag one out
  *
  * Every control is named "control" so the Select tool knows to leave its drags to Konva.
@@ -82,13 +92,17 @@ type Props = {
 export function SelectionOverlay({ zoom, marquee }: Props) {
   const elements = useElementsStore((s) => s.elements)
   const selectedIds = useElementsStore((s) => s.selectedIds)
+  const bindTargetId = useUiStore((s) => s.bindTargetId)
   const transformerRef = useRef<Konva.Transformer>(null)
+  /** True while a resize/rotate drag is in progress. */
+  const transformingRef = useRef(false)
 
   const selected = elements.filter((el) => selectedIds.includes(el.id))
-  const singleLine: LineElement | null = selected.length === 1 && selected[0].type === 'line' ? selected[0] : null
+  const singleLinear: LinearElement | null = selected.length === 1 && isLinear(selected[0]) ? selected[0] : null
   const singleText = selected.length === 1 && selected[0].type === 'text'
-  // A single line gets end handles instead of a resize box.
-  const transformKey = singleLine ? '' : selectedIds.join(',')
+  const bindTarget = elements.find((el) => el.id === bindTargetId)
+  // A single line or arrow gets end handles instead of a resize box.
+  const transformKey = singleLinear ? '' : selectedIds.join(',')
 
   // Attach the resize handles to the selected elements' nodes.
   useEffect(() => {
@@ -102,12 +116,32 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
     transformer.nodes(nodes)
   }, [transformKey])
 
-  // Elements moved or changed size: redraw the handles around them.
+  // Elements moved or changed size: redraw the handles around them. Not mid-resize, when only
+  // arrows change and Konva is already moving the handles itself.
   useEffect(() => {
-    transformerRef.current?.forceUpdate()
+    if (!transformingRef.current) transformerRef.current?.forceUpdate()
   }, [elements])
 
+  // While resizing/rotating, aim attached arrows at the shapes' in-between sizes, so they follow live.
+  const onTransform = () => {
+    const transformer = transformerRef.current
+    if (!transformer) return
+    if (!transformingRef.current) {
+      // First change: arrows in the selection let go of shapes left out of it (as when moving; see detachArrows).
+      transformingRef.current = true
+      useElementsStore.getState().detachArrows(selectedIds)
+    }
+    const byId = new Map(elements.map((el) => [el.id, el]))
+    const overrides: BoardElement[] = []
+    for (const node of transformer.nodes()) {
+      const element = byId.get(node.id())
+      if (element) overrides.push({ ...element, ...readTransform(node, element) } as BoardElement)
+    }
+    useElementsStore.getState().previewArrows(overrides, selectedIds)
+  }
+
   const onTransformEnd = () => {
+    transformingRef.current = false
     const transformer = transformerRef.current
     if (!transformer) return
     const byId = new Map(elements.map((el) => [el.id, el]))
@@ -119,16 +153,32 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
     useElementsStore.getState().updateElements(patches)
   }
 
-  const moveLineEnd = (line: LineElement, index: number, e: KonvaEventObject<DragEvent>) => {
+  const moveLineEnd = (line: LinearElement, index: number, e: KonvaEventObject<DragEvent>) => {
+    const { elements: current, updateElement } = useElementsStore.getState()
     const points = linePointsOnBoard(line)
+    const isEnd = index === points.length - 1
     let p = e.target.position()
+
+    // An arrow's first or last point attaches to a shape it's dropped on.
+    let target: BoardElement | undefined
+    const ownEnd = line.type === 'arrow' && (index === 0 || isEnd)
+    if (line.type === 'arrow' && ownEnd && !e.evt.ctrlKey) {
+      const otherEnd = isEnd ? line.start : line.end
+      target = findBindTarget(current, p, [line.id, otherEnd?.elementId], zoom)
+    }
+    useUiStore.getState().setBindTarget(target?.id ?? null)
+
     // Shift: snap a two-point line to 15° steps around its other end.
-    if (e.evt.shiftKey && points.length === 2) {
+    if (!target && e.evt.shiftKey && points.length === 2) {
       p = snapAngle(points[1 - index], p)
       e.target.position(p)
     }
     points[index] = p
-    useElementsStore.getState().updateElement(line.id, linePatchFromPoints(points))
+    const binding = target ? { elementId: target.id } : null
+    updateElement(line.id, {
+      ...linePatchFromPoints(points),
+      ...(ownEnd && (isEnd ? { end: binding } : { start: binding })),
+    })
   }
 
   return (
@@ -154,11 +204,30 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
         boundBoxFunc={(oldBox, newBox) =>
           Math.abs(newBox.width) < MIN_SIZE || Math.abs(newBox.height) < MIN_SIZE ? oldBox : newBox
         }
+        onTransform={onTransform}
         onTransformEnd={onTransformEnd}
       />
 
-      {singleLine &&
-        linePointsOnBoard(singleLine).map((p, i) => (
+      {bindTarget && !isLinear(bindTarget) && (
+        // Outline just outside the shape, turned with it.
+        <Rect
+          x={bindTarget.x + bindTarget.width / 2}
+          y={bindTarget.y + bindTarget.height / 2}
+          width={bindTarget.width + 12 / zoom}
+          height={bindTarget.height + 12 / zoom}
+          offsetX={(bindTarget.width + 12 / zoom) / 2}
+          offsetY={(bindTarget.height + 12 / zoom) / 2}
+          rotation={bindTarget.rotation}
+          cornerRadius={8 / zoom}
+          stroke={ACCENT}
+          strokeWidth={3 / zoom}
+          opacity={0.5}
+          listening={false}
+        />
+      )}
+
+      {singleLinear &&
+        linePointsOnBoard(singleLinear).map((p, i) => (
           <Circle
             key={i}
             name="control"
@@ -170,7 +239,8 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
             stroke={ACCENT}
             fill="#ffffff"
             draggable
-            onDragMove={(e) => moveLineEnd(singleLine, i, e)}
+            onDragMove={(e) => moveLineEnd(singleLinear, i, e)}
+            onDragEnd={() => useUiStore.getState().setBindTarget(null)}
             onMouseEnter={(e) => setCanvasCursor(e, 'move')}
             onMouseLeave={(e) => setCanvasCursor(e, '')}
           />

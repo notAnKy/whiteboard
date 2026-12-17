@@ -1,6 +1,6 @@
 import { memo } from 'react'
-import { Ellipse, Group, Line, Rect, Text } from 'react-konva'
-import { type BoardElement, hasLabel } from '../lib/elements'
+import { Arrow, Ellipse, Group, Line, Rect, Text } from 'react-konva'
+import { type BoardElement, hasLabel, isLinear } from '../lib/elements'
 import { FONT_FAMILY, LINE_HEIGHT, labelBox, labelLayout } from '../lib/text'
 
 /** Corner rounding for rectangles, in board pixels. */
@@ -39,10 +39,26 @@ export const ElementShape = memo(function ElementShape({ element, hitStrokeWidth
     perfectDrawEnabled: false,
   }
 
-  if (element.type === 'line') {
+  if (isLinear(element)) {
+    // Arrowheads grow with the line width.
+    const head = 10 + element.strokeWidth * 2
     return (
       <Group id={element.id} name="element" x={element.x} y={element.y}>
-        <Line points={element.points} {...style} />
+        {element.type === 'arrow' ? (
+          <Arrow
+            points={element.points}
+            {...style}
+            // The heads are filled triangles in the line's color.
+            fill={element.strokeColor}
+            fillEnabled
+            pointerLength={head}
+            pointerWidth={head}
+            pointerAtBeginning={element.startHead}
+            pointerAtEnding={element.endHead}
+          />
+        ) : (
+          <Line points={element.points} {...style} />
+        )}
       </Group>
     )
   }
