@@ -1,6 +1,7 @@
-import { memo } from 'react'
+import { memo, useMemo } from 'react'
 import { Arrow, Ellipse, Group, Line, Rect, Text } from 'react-konva'
-import { type BoardElement, hasLabel, isLinear } from '../lib/elements'
+import { type BoardElement, type FreedrawElement, hasLabel, isLinear } from '../lib/elements'
+import { freedrawOutline, penSize } from '../lib/freehand'
 import { FONT_FAMILY, LINE_HEIGHT, labelBox, labelLayout } from '../lib/text'
 
 /** Corner rounding for rectangles, in board pixels. */
@@ -12,6 +13,23 @@ type Props = {
   hitStrokeWidth: number
   /** True while this element's text is open in the text editor, which shows the text instead. */
   editing: boolean
+  /** True while the eraser is over it: drawn see-through until the eraser lets go. */
+  faded: boolean
+}
+
+/** A pen stroke: the smooth outline from perfect-freehand, filled. Separate so the outline is only recomputed when the stroke changes. */
+function FreedrawShape({ element, hitStrokeWidth }: { element: FreedrawElement; hitStrokeWidth: number }) {
+  const outline = useMemo(() => freedrawOutline(element), [element])
+  return (
+    <Line
+      points={outline}
+      closed
+      fill={element.strokeColor}
+      // Not drawn (no stroke color), but widens the clickable area around thin strokes.
+      hitStrokeWidth={Math.max(penSize(element.strokeWidth), hitStrokeWidth)}
+      perfectDrawEnabled={false}
+    />
+  )
 }
 
 /**
@@ -22,7 +40,8 @@ type Props = {
  * them around the middle. Wrapped in memo so that while you change one shape, the
  * others don't redraw.
  */
-export const ElementShape = memo(function ElementShape({ element, hitStrokeWidth, editing }: Props) {
+export const ElementShape = memo(function ElementShape({ element, hitStrokeWidth, editing, faded }: Props) {
+  const opacity = faded ? 0.25 : 1
   const filled = element.fillColor !== 'transparent'
   const style = {
     stroke: element.strokeColor,
@@ -39,11 +58,19 @@ export const ElementShape = memo(function ElementShape({ element, hitStrokeWidth
     perfectDrawEnabled: false,
   }
 
+  if (element.type === 'freedraw') {
+    return (
+      <Group id={element.id} name="element" x={element.x} y={element.y} opacity={opacity}>
+        <FreedrawShape element={element} hitStrokeWidth={hitStrokeWidth} />
+      </Group>
+    )
+  }
+
   if (isLinear(element)) {
     // Arrowheads grow with the line width.
     const head = 10 + element.strokeWidth * 2
     return (
-      <Group id={element.id} name="element" x={element.x} y={element.y}>
+      <Group id={element.id} name="element" x={element.x} y={element.y} opacity={opacity}>
         {element.type === 'arrow' ? (
           <Arrow
             points={element.points}
@@ -90,6 +117,7 @@ export const ElementShape = memo(function ElementShape({ element, hitStrokeWidth
       offsetX={w / 2}
       offsetY={h / 2}
       rotation={element.rotation}
+      opacity={opacity}
     >
       {element.type === 'rectangle' && (
         <Rect width={w} height={h} cornerRadius={Math.min(CORNER_RADIUS, w / 4, h / 4)} {...style} />

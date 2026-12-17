@@ -8,7 +8,9 @@ import {
   type Box,
   type ElementPatch,
   hasLabel,
+  hasPoints,
   isLinear,
+  isShape,
   type LinearElement,
   linePatchFromPoints,
   linePointsOnBoard,
@@ -30,7 +32,7 @@ const ALL_ANCHORS = [...CORNER_ANCHORS, 'top-center', 'bottom-center', 'middle-l
  * Work out the real sizes and positions that stretch stands for.
  */
 function readTransform(node: Konva.Node, element: BoardElement): ElementPatch {
-  if (isLinear(element)) {
+  if (hasPoints(element)) {
     // Run each point through the node's transform to get where it ended up on the board.
     const transform = node.getTransform()
     const points = []
@@ -63,7 +65,7 @@ function readTransform(node: Konva.Node, element: BoardElement): ElementPatch {
 /** After a resize: read the real sizes, then take the stretch off the node (they're in the store now). */
 function bakeTransform(node: Konva.Node, element: BoardElement): ElementPatch {
   const patch = readTransform(node, element)
-  node.setAttrs({ scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, ...(isLinear(element) && { rotation: 0 }) })
+  node.setAttrs({ scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, ...(hasPoints(element) && { rotation: 0 }) })
   return patch
 }
 
@@ -208,7 +210,7 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
         onTransformEnd={onTransformEnd}
       />
 
-      {bindTarget && !isLinear(bindTarget) && (
+      {bindTarget && isShape(bindTarget) && (
         // Outline just outside the shape, turned with it.
         <Rect
           x={bindTarget.x + bindTarget.width / 2}

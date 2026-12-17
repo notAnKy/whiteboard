@@ -3,6 +3,7 @@ import { type MouseEvent, type PointerEvent, useRef } from 'react'
 import { Layer, Stage } from 'react-konva'
 import { useCameraControls } from '../hooks/useCameraControls'
 import { useDrawingTool } from '../hooks/useDrawingTool'
+import { useEraserTool } from '../hooks/useEraserTool'
 import { useSelectTool } from '../hooks/useSelectTool'
 import { useTextTool } from '../hooks/useTextTool'
 import { useWindowSize } from '../hooks/useWindowSize'
@@ -14,6 +15,7 @@ import { isDrawingTool } from '../lib/tools'
 import { useCameraStore } from '../store/cameraStore'
 import { useElementsStore } from '../store/elementsStore'
 import { useToolStore } from '../store/toolStore'
+import { useUiStore } from '../store/uiStore'
 import { ElementShape } from './ElementShape'
 import { GridBackground } from './GridBackground'
 import { SelectionOverlay } from './SelectionOverlay'
@@ -21,6 +23,11 @@ import { TextEditor } from './TextEditor'
 
 /** How wide the clickable band along a shape's outline is, in screen pixels. */
 const HIT_WIDTH = 10
+
+/** A small circle, centered on the pointer, for the eraser. */
+const ERASER_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="6" fill="white" stroke="black" stroke-width="1.5"/></svg>',
+)}") 8 8, auto`
 
 /**
  * The drawing surface: a Konva Stage that covers the whole window.
@@ -32,6 +39,7 @@ export function Canvas() {
   const camera = useCameraStore((s) => s.camera)
   const elements = useElementsStore((s) => s.elements)
   const editingId = useElementsStore((s) => s.editingId)
+  const erasingIds = useUiStore((s) => s.erasingIds)
   const tool = useToolStore((s) => s.tool)
   const containerRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<Konva.Stage>(null)
@@ -40,8 +48,17 @@ export function Canvas() {
   const drawingTool = useDrawingTool()
   const selectTool = useSelectTool(stageRef)
   const textTool = useTextTool(stageRef)
+  const eraserTool = useEraserTool(stageRef)
 
-  const toolCursor = isDrawingTool(tool) ? 'crosshair' : tool === 'text' ? 'text' : tool === 'select' ? selectTool.cursor : null
+  const toolCursor = isDrawingTool(tool)
+    ? 'crosshair'
+    : tool === 'text'
+      ? 'text'
+      : tool === 'eraser'
+        ? ERASER_CURSOR
+        : tool === 'select'
+          ? selectTool.cursor
+          : null
   const cursor = cameraControls.cursor ?? toolCursor ?? 'default'
 
   // Each tool checks for itself whether it's the active one.
@@ -50,19 +67,23 @@ export function Canvas() {
       drawingTool.onPointerDown(e)
       selectTool.onPointerDown(e)
       textTool.onPointerDown(e)
+      eraserTool.onPointerDown(e)
     },
     onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
       drawingTool.onPointerMove(e)
       selectTool.onPointerMove(e)
+      eraserTool.onPointerMove(e)
     },
     onPointerUp: (e: PointerEvent<HTMLDivElement>) => {
       drawingTool.onPointerUp(e)
       selectTool.onPointerUp(e)
       textTool.onPointerUp(e)
+      eraserTool.onPointerUp(e)
     },
     onPointerCancel: (e: PointerEvent<HTMLDivElement>) => {
       drawingTool.onPointerCancel(e)
       selectTool.onPointerCancel(e)
+      eraserTool.onPointerCancel(e)
     },
   }
 
@@ -103,6 +124,7 @@ export function Canvas() {
                 element={element}
                 hitStrokeWidth={HIT_WIDTH / camera.zoom}
                 editing={element.id === editingId}
+                faded={erasingIds.includes(element.id)}
               />
             ))}
           </Layer>

@@ -15,6 +15,7 @@ type ElementsStore = {
   /** Change several elements in one go (one re-render instead of many). */
   updateElements: (patches: Record<string, ElementPatch>) => void
   removeElement: (id: string) => void
+  removeElements: (ids: string[]) => void
 
   setSelection: (ids: string[]) => void
   clearSelection: () => void
@@ -81,6 +82,15 @@ export const useElementsStore = create<ElementsStore>()((set) => ({
       ...withArrows(s.elements.filter((el) => el.id !== id)),
       selectedIds: s.selectedIds.filter((sid) => sid !== id),
     })),
+
+  removeElements: (ids) =>
+    set((s) => {
+      const gone = new Set(ids)
+      return {
+        ...withArrows(s.elements.filter((el) => !gone.has(el.id))),
+        selectedIds: s.selectedIds.filter((sid) => !gone.has(sid)),
+      }
+    }),
 
   setSelection: (ids) => set({ selectedIds: ids }),
 

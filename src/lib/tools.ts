@@ -1,9 +1,9 @@
-/** Tools that make an element by dragging out its size. */
-export type DrawingTool = 'rectangle' | 'diamond' | 'ellipse' | 'sticky' | 'arrow' | 'line'
-export type Tool = 'hand' | 'select' | 'text' | DrawingTool
+/** Tools that make an element by dragging. */
+export type DrawingTool = 'rectangle' | 'diamond' | 'ellipse' | 'sticky' | 'arrow' | 'line' | 'pen'
+export type Tool = 'hand' | 'select' | 'text' | 'eraser' | DrawingTool
 
 export function isDrawingTool(tool: Tool): tool is DrawingTool {
-  return tool !== 'hand' && tool !== 'select' && tool !== 'text'
+  return tool !== 'hand' && tool !== 'select' && tool !== 'text' && tool !== 'eraser'
 }
 
 /** Single-key shortcuts that pick a tool (lowercase keys). */
@@ -25,4 +25,8 @@ export const TOOL_SHORTCUTS: Record<string, Tool> = {
   '7': 'text',
   s: 'sticky',
   '8': 'sticky',
+  p: 'pen',
+  '9': 'pen',
+  e: 'eraser',
+  '0': 'eraser',
 }

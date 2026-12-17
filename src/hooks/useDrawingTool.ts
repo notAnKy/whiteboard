@@ -7,6 +7,7 @@ import {
   type BoardElement,
   boxFromDrag,
   DEFAULT_STYLE,
+  isShape,
   linePatchFromPoints,
   snapAngle,
   STICKY_COLOR,
@@ -32,14 +33,24 @@ type Drawing = {
   current: Point
   /** For arrows: the shape the start is attached to. */
   startBindId?: string
+  /** For the pen: the points so far, measured from `start`, and pen pressures (null for mouse/touch). */
+  points: number[]
+  pressures: number[] | null
 }
 
 function pointerToWorld(e: PointerEvent<HTMLElement>): Point {
   return screenToWorld(useCameraStore.getState().camera, localPoint(e))
 }
 
-function makeElement(tool: DrawingTool, id: string, start: Point, startBindId?: string): BoardElement {
+function makeElement(
+  tool: DrawingTool,
+  id: string,
+  start: Point,
+  startBindId: string | undefined,
+  pressures: number[] | null,
+): BoardElement {
   const { x, y } = start
+  if (tool === 'pen') return { id, type: 'freedraw', x, y, points: [0, 0], pressures, ...DEFAULT_STYLE }
   if (tool === 'line') return { id, type: 'line', x, y, points: [0, 0, 0, 0], ...DEFAULT_STYLE }
   if (tool === 'arrow') {
     return {
@@ -75,6 +86,7 @@ function makeElement(tool: DrawingTool, id: string, start: Point, startBindId?: 
  * - Shift: square / circle, or snap a line or arrow to 15° steps
  * - Arrows starting or ending on a shape attach to it (the shape lights up); hold Ctrl to not attach
  * - Sticky notes can also be placed with a plain click, and open for typing straight away
+ * - The pen follows the pointer freely, and uses pen pressure on a tablet; it stays picked after each stroke
  */
 export function useDrawingTool() {
   const drawingRef = useRef<Drawing | null>(null)
@@ -92,11 +104,39 @@ export function useDrawingTool() {
         : undefined
 
     const id = nanoid()
+    // Only a real pen reports useful pressure; a mouse always says 0.5.
+    const pressures = tool === 'pen' && e.pointerType === 'pen' ? [e.pressure] : null
     store.clearSelection()
-    store.addElement(makeElement(tool, id, start, startBind?.id))
+    store.addElement(makeElement(tool, id, start, startBind?.id, pressures))
     // Keep getting move/up events even if the pointer leaves the window.
     e.currentTarget.setPointerCapture(e.pointerId)
-    drawingRef.current = { pointerId: e.pointerId, id, tool, start, current: start, startBindId: startBind?.id }
+    drawingRef.current = {
+      pointerId: e.pointerId,
+      id,
+      tool,
+      start,
+      current: start,
+      startBindId: startBind?.id,
+      points: [0, 0],
+      pressures,
+    }
+  }
+
+  /** Add the pointer's latest positions to a pen stroke. */
+  const extendPenStroke = (drawing: Drawing, e: PointerEvent<HTMLElement>) => {
+    const { camera } = useCameraStore.getState()
+    const rect = e.currentTarget.getBoundingClientRect()
+    // The browser can bundle several moves into one event; use them all for a smoother line.
+    const events = e.nativeEvent.getCoalescedEvents?.() ?? []
+    for (const ev of events.length > 0 ? events : [e.nativeEvent]) {
+      const p = screenToWorld(camera, { x: ev.clientX - rect.left, y: ev.clientY - rect.top })
+      drawing.points.push(p.x - drawing.start.x, p.y - drawing.start.y)
+      drawing.pressures?.push(ev.pressure)
+    }
+    useElementsStore.getState().updateElement(drawing.id, {
+      points: [...drawing.points],
+      pressures: drawing.pressures && [...drawing.pressures],
+    })
   }
 
   const onPointerMove = (e: PointerEvent<HTMLElement>) => {
@@ -106,7 +146,9 @@ export function useDrawingTool() {
     drawing.current = point
     const store = useElementsStore.getState()
 
-    if (drawing.tool === 'arrow') {
+    if (drawing.tool === 'pen') {
+      extendPenStroke(drawing, e)
+    } else if (drawing.tool === 'arrow') {
       const target = e.ctrlKey
         ? undefined
         : findBindTarget(store.elements, point, [drawing.id, drawing.startBindId], useCameraStore.getState().camera.zoom)
@@ -130,16 +172,15 @@ export function useDrawingTool() {
     if (!drawing || drawing.pointerId !== e.pointerId) return
     drawingRef.current = null
     useUiStore.getState().setBindTarget(null)
+    // Pen strokes are kept even if tiny (a click makes a dot), and the pen stays picked for the next stroke.
+    if (drawing.tool === 'pen') return
 
     const { elements, removeElement, updateElement, setSelection, startEditing } = useElementsStore.getState()
     const element = elements.find((el) => el.id === drawing.id)
     const minSize = MIN_DRAW_SIZE / useCameraStore.getState().camera.zoom
     const dragged = Math.hypot(drawing.current.x - drawing.start.x, drawing.current.y - drawing.start.y)
     let tooSmall =
-      !element ||
-      (element.type === 'line' || element.type === 'arrow'
-        ? dragged < minSize
-        : element.width < minSize && element.height < minSize)
+      !element || (isShape(element) ? element.width < minSize && element.height < minSize : dragged < minSize)
 
     if (tooSmall && drawing.tool === 'sticky') {
       // A click places a standard-size note centered where you clicked.

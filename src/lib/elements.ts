@@ -50,17 +50,32 @@ export type ArrowElement = BaseElement & {
   endHead: boolean
 }
 
-/** Elements made of points rather than a box. */
+/** Straight-segment elements whose ends can be dragged: lines and arrows. */
 export type LinearElement = LineElement | ArrowElement
 
+/**
+ * A freehand pen stroke. (x, y) is where it starts; `points` is [x1, y1, x2, y2, ...] from there.
+ * `pressures` holds one pen pressure (0 to 1) per point, or null for mouse/touch, where the
+ * stroke's thickness is made up from drawing speed instead.
+ */
+export type FreedrawElement = BaseElement & {
+  type: 'freedraw'
+  points: number[]
+  pressures: number[] | null
+}
+
+/** Elements made of points rather than a box. */
+export type PointsElement = LinearElement | FreedrawElement
+
 /** Anything that can sit on the board. More kinds (images...) join this list later. */
-export type BoardElement = ShapeElement | LinearElement
+export type BoardElement = ShapeElement | PointsElement
 
 /** The fields of an element that can be changed after it's made. */
 export type ElementPatch =
   | Partial<Omit<ShapeElement, 'id' | 'type'>>
   | Partial<Omit<LineElement, 'id' | 'type'>>
   | Partial<Omit<ArrowElement, 'id' | 'type'>>
+  | Partial<Omit<FreedrawElement, 'id' | 'type'>>
 
 export const DEFAULT_STYLE = {
   strokeColor: '#1e1e1e',
@@ -78,9 +93,13 @@ export function isLinear(element: BoardElement): element is LinearElement {
   return element.type === 'line' || element.type === 'arrow'
 }
 
+export function hasPoints(element: BoardElement): element is PointsElement {
+  return isLinear(element) || element.type === 'freedraw'
+}
+
 /** Box-shaped elements: the ones that have text, and that arrows can attach to. */
 export function isShape(element: BoardElement): element is ShapeElement {
-  return !isLinear(element)
+  return !hasPoints(element)
 }
 
 export function hasLabel(element: BoardElement): element is ShapeElement & { type: LabelShapeType } {
@@ -117,8 +136,8 @@ export function snapAngle(start: Point, end: Point, stepDegrees = 15): Point {
   return { x: start.x + Math.cos(angle) * length, y: start.y + Math.sin(angle) * length }
 }
 
-/** A line's points as positions on the board. */
-export function linePointsOnBoard(line: LinearElement): Point[] {
+/** A line's (or arrow's, or pen stroke's) points as positions on the board. */
+export function linePointsOnBoard(line: PointsElement): Point[] {
   const out: Point[] = []
   for (let i = 0; i < line.points.length; i += 2) {
     out.push({ x: line.x + line.points[i], y: line.y + line.points[i + 1] })
@@ -134,7 +153,7 @@ export function linePatchFromPoints(points: Point[]): Pick<LineElement, 'x' | 'y
 
 /** The smallest upright box that holds the whole element, rotation included. */
 export function getElementBounds(element: BoardElement): Box {
-  if (isLinear(element)) {
+  if (hasPoints(element)) {
     const points = linePointsOnBoard(element)
     const xs = points.map((p) => p.x)
     const ys = points.map((p) => p.y)
@@ -184,10 +203,10 @@ export function elementCenter(element: ShapeElement): Point {
 
 /**
  * Whether a board point falls inside the element's (possibly rotated) box, grown by `margin`
- * on every side. Lines and arrows have no inside.
+ * on every side. Lines, arrows and pen strokes have no inside.
  */
 export function pointInElementBox(element: BoardElement, p: Point, margin = 0): boolean {
-  if (isLinear(element)) return false
+  if (hasPoints(element)) return false
   const cx = element.x + element.width / 2
   const cy = element.y + element.height / 2
   // Turn the point backwards by the element's rotation, then check against the upright box.

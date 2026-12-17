@@ -1,11 +1,13 @@
 import {
   Circle,
   Diamond,
+  Eraser,
   Hand,
   Lock,
   LockOpen,
   type LucideIcon,
   MoveUpRight,
+  Pencil,
   MousePointer2,
   Slash,
   Square,
@@ -36,6 +38,8 @@ const TOOL_BUTTONS: ToolButton[] = [
   { tool: 'line', label: 'Line', keys: 'L or 6', number: 6, Icon: Slash },
   { tool: 'text', label: 'Text', keys: 'T or 7', number: 7, Icon: Type },
   { tool: 'sticky', label: 'Sticky note', keys: 'S or 8', number: 8, Icon: StickyNote },
+  { tool: 'pen', label: 'Pen', keys: 'P or 9', number: 9, Icon: Pencil },
+  { tool: 'eraser', label: 'Eraser', keys: 'E or 0', number: 0, Icon: Eraser },
 ]
 
 const buttonBase = 'relative flex h-9 w-9 items-center justify-center rounded-md transition-colors'
