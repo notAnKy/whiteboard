@@ -5,14 +5,14 @@ import { useCameraStore } from '../store/cameraStore'
 const buttonClass =
   'flex h-9 items-center justify-center px-2.5 text-neutral-700 hover:bg-neutral-100 disabled:text-neutral-300 disabled:hover:bg-transparent'
 
-/** The −, 100%, + box in the bottom-left corner. Clicking the percentage goes back to 100%. */
+/** The −, 100%, + box in the bottom-left corner (placed by App). Clicking the percentage goes back to 100%. */
 export function ZoomControls() {
   const zoom = useCameraStore((s) => s.camera.zoom)
   const zoomBy = useCameraStore((s) => s.zoomBy)
   const zoomTo = useCameraStore((s) => s.zoomTo)
 
   return (
-    <div className="absolute bottom-4 left-4 flex overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-sm">
+    <div className="flex overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-sm">
       <button
         type="button"
         className={buttonClass}

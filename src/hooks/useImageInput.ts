@@ -1,24 +1,23 @@
-import { type DragEvent, type RefObject, useEffect, useRef, useState } from 'react'
-import type { Point } from '../lib/camera'
+import { type DragEvent, type RefObject, useEffect, useState } from 'react'
 import { isTypingTarget } from '../lib/dom'
-import { insertImages, isImageFile, openImagePicker } from '../lib/images'
+import { insertImages, openImagePicker } from '../lib/images'
+import { setBoardPointer } from '../lib/pointer'
 
 function hasFiles(e: DragEvent) {
   return e.dataTransfer.types.includes('Files')
 }
 
 /**
- * Ways to put pictures on the board:
- * - Ctrl+V pastes a copied picture or screenshot where the mouse is (or in the middle if the mouse isn't over the board)
+ * Ways to put pictures on the board (pasting is in useClipboard):
  * - Dropping picture files on the board puts them where they're dropped
  * - The I key opens the file picker
+ *
+ * Also keeps track of where the mouse is over the board, which is where pasted things go.
  *
  * Returns handlers for the canvas div, and whether files are being dragged over it (to show a hint).
  */
 export function useImageInput(containerRef: RefObject<HTMLDivElement | null>) {
   const [dragging, setDragging] = useState(false)
-  /** Where the mouse last was over the board, in the board div's pixels. */
-  const pointerRef = useRef<Point | null>(null)
 
   useEffect(() => {
     const container = containerRef.current
@@ -27,20 +26,8 @@ export function useImageInput(containerRef: RefObject<HTMLDivElement | null>) {
       const rect = container.getBoundingClientRect()
       return { x: e.clientX - rect.left, y: e.clientY - rect.top }
     }
-    const onPointerMove = (e: PointerEvent) => {
-      pointerRef.current = toLocal(e)
-    }
-    const onPointerLeave = () => {
-      pointerRef.current = null
-    }
-
-    const onPaste = (e: ClipboardEvent) => {
-      if (isTypingTarget(e.target) || !e.clipboardData) return
-      const files = [...e.clipboardData.files].filter(isImageFile)
-      if (files.length === 0) return
-      e.preventDefault()
-      void insertImages(files, pointerRef.current ?? undefined)
-    }
+    const onPointerMove = (e: PointerEvent) => setBoardPointer(toLocal(e))
+    const onPointerLeave = () => setBoardPointer(null)
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || isTypingTarget(e.target)) return
@@ -57,14 +44,12 @@ export function useImageInput(containerRef: RefObject<HTMLDivElement | null>) {
 
     container.addEventListener('pointermove', onPointerMove)
     container.addEventListener('pointerleave', onPointerLeave)
-    window.addEventListener('paste', onPaste)
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('dragover', blockFileDrop)
     window.addEventListener('drop', blockFileDrop)
     return () => {
       container.removeEventListener('pointermove', onPointerMove)
       container.removeEventListener('pointerleave', onPointerLeave)
-      window.removeEventListener('paste', onPaste)
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('dragover', blockFileDrop)
       window.removeEventListener('drop', blockFileDrop)

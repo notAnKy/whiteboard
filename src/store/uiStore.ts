@@ -12,6 +12,9 @@ type UiStore = {
   /** The table cell last clicked or typed in: the table bar adds and removes rows and columns there. */
   tableCell: (Cell & { tableId: string }) | null
   setTableCell: (cell: (Cell & { tableId: string }) | null) => void
+  /** Whether the keyboard shortcuts sheet is open. */
+  helpOpen: boolean
+  setHelpOpen: (open: boolean) => void
 }
 
 export const useUiStore = create<UiStore>()((set) => ({
@@ -21,4 +24,6 @@ export const useUiStore = create<UiStore>()((set) => ({
   setErasing: (ids) => set({ erasingIds: ids }),
   tableCell: null,
   setTableCell: (cell) => set({ tableCell: cell }),
+  helpOpen: false,
+  setHelpOpen: (open) => set({ helpOpen: open }),
 }))

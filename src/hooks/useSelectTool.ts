@@ -1,6 +1,7 @@
 import type Konva from 'konva'
 import { type PointerEvent, type RefObject, useRef, useState } from 'react'
 import { type Point, screenToWorld } from '../lib/camera'
+import { duplicateInPlace } from '../lib/clipboard'
 import {
   type Box,
   boxContainsBox,
@@ -27,7 +28,7 @@ type Gesture =
 /**
  * The Select tool:
  * - Click a shape to select it; Shift + click adds or removes it
- * - Drag a selected shape (or inside the selection box) to move everything selected
+ * - Drag a selected shape (or inside the selection box) to move everything selected; with Alt, drag copies instead
  * - Drag on empty space to draw a selection box; shapes fully inside it get selected
  *
  * Resize and rotate handles are Konva controls (see SelectionOverlay); this hook leaves them alone.
@@ -77,14 +78,14 @@ export function useSelectTool(stageRef: RefObject<Konva.Stage | null>) {
         next = [hit.id]
       }
       store.setSelection(next)
-      startMove(e, world, next)
+      startMove(e, world, e.altKey ? duplicateInPlace(next) : next)
       return
     }
 
     // Empty space inside the selection box (e.g. the middle of an unfilled shape) still drags it.
     const selectionBox = unionBoxes(store.elements.filter((el) => selected.includes(el.id)).map(getElementBounds))
     if (!e.shiftKey && selectionBox && boxContainsPoint(selectionBox, world)) {
-      startMove(e, world, selected)
+      startMove(e, world, e.altKey ? duplicateInPlace(selected) : selected)
       return
     }
 

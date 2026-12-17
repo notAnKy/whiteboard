@@ -1,8 +1,12 @@
 import { useEffect } from 'react'
 import { pickTool } from '../lib/actions'
+import { cameraToFit } from '../lib/camera'
+import { duplicateSelection } from '../lib/clipboard'
 import { isTypingTarget } from '../lib/dom'
-import { isShape } from '../lib/elements'
+import { type BoardElement, getElementBounds, isShape, unionBoxes } from '../lib/elements'
+import { useCameraStore } from '../store/cameraStore'
 import { useElementsStore } from '../store/elementsStore'
+import { redo, undo } from '../store/historyStore'
 import { useUiStore } from '../store/uiStore'
 
 const ARROWS: Record<string, [number, number]> = {
@@ -12,13 +16,22 @@ const ARROWS: Record<string, [number, number]> = {
   ArrowDown: [0, 1],
 }
 
+/** Zoom and scroll so these elements fill the window (zooming in no further than `maxZoom`). */
+function zoomToElements(elements: BoardElement[], maxZoom: number) {
+  const box = unionBoxes(elements.map(getElementBounds))
+  if (box) useCameraStore.getState().setCamera(cameraToFit(box, maxZoom))
+}
+
 /**
- * Editing keys:
+ * Editing keys (copy, cut and paste are in useClipboard):
+ * - Ctrl + Z: undo. Ctrl + Shift + Z or Ctrl + Y: redo
  * - Delete / Backspace: delete the selection
- * - Ctrl + A: select everything
+ * - Ctrl + A: select everything. Ctrl + D: duplicate the selection
+ * - Ctrl + ] / Ctrl + [: bring forward / send backward (with Shift: to the front / back)
+ * - Shift + 1: zoom to fit everything. Shift + 2: zoom to the selection
  * - Arrow keys: nudge the selection 1px (Shift: 10px)
  * - Enter: type into the selected shape or text (for a table, into the cell last clicked)
- * - Esc: drop the selection
+ * - Esc: drop the selection. ?: show all shortcuts
  */
 export function useEditShortcuts() {
   useEffect(() => {
@@ -27,13 +40,45 @@ export function useEditShortcuts() {
       const store = useElementsStore.getState()
       const hasSelection = store.selectedIds.length > 0
 
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
-        e.preventDefault() // stop the browser selecting the page's text
-        pickTool('select')
-        store.selectAll()
+      if (e.ctrlKey || e.metaKey) {
+        const key = e.key.toLowerCase()
+        if (key === 'z' && !e.shiftKey) {
+          e.preventDefault()
+          undo()
+        } else if ((key === 'z' && e.shiftKey) || key === 'y') {
+          e.preventDefault()
+          redo()
+        } else if (key === 'a') {
+          e.preventDefault() // stop the browser selecting the page's text
+          pickTool('select')
+          store.selectAll()
+        } else if (key === 'd') {
+          e.preventDefault() // stop the browser's bookmark dialog
+          duplicateSelection()
+        } else if ((e.code === 'BracketRight' || e.code === 'BracketLeft') && hasSelection) {
+          e.preventDefault()
+          const up = e.code === 'BracketRight'
+          store.reorderSelected(e.shiftKey ? (up ? 'front' : 'back') : up ? 'forward' : 'backward')
+        }
         return
       }
-      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.altKey) return
+
+      // Shift + 1 / Shift + 2, by key position so it works on any keyboard layout.
+      if (e.shiftKey && e.code === 'Digit1') {
+        e.preventDefault()
+        zoomToElements(store.elements, 1)
+        return
+      }
+      if (e.shiftKey && e.code === 'Digit2') {
+        e.preventDefault()
+        zoomToElements(store.elements.filter((el) => store.selectedIds.includes(el.id)), 2)
+        return
+      }
+      if (e.key === '?') {
+        useUiStore.getState().setHelpOpen(!useUiStore.getState().helpOpen)
+        return
+      }
 
       if (e.key === 'Delete' || e.key === 'Backspace') {
         if (hasSelection) {
@@ -42,6 +87,7 @@ export function useEditShortcuts() {
         }
       } else if (e.key === 'Escape') {
         store.clearSelection()
+        useUiStore.getState().setHelpOpen(false)
       } else if (e.key === 'Enter' && store.selectedIds.length === 1) {
         const selected = store.elements.find((el) => el.id === store.selectedIds[0])
         if (selected && isShape(selected)) {

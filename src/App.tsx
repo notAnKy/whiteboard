@@ -1,14 +1,23 @@
+import { useEffect } from 'react'
+import { CircleHelp } from 'lucide-react'
 import { Canvas } from './components/Canvas'
+import { HistoryControls } from './components/HistoryControls'
+import { ShortcutsDialog } from './components/ShortcutsDialog'
 import { StylePanel } from './components/StylePanel'
 import { Toolbar } from './components/Toolbar'
 import { ZoomControls } from './components/ZoomControls'
+import { useClipboard } from './hooks/useClipboard'
 import { useEditShortcuts } from './hooks/useEditShortcuts'
 import { useToolShortcuts } from './hooks/useToolShortcuts'
 import { useElementsStore } from './store/elementsStore'
+import { startHistory } from './store/historyStore'
+import { useUiStore } from './store/uiStore'
 
 export default function App() {
   useToolShortcuts()
   useEditShortcuts()
+  useClipboard()
+  useEffect(() => startHistory(), [])
   const isEmpty = useElementsStore((s) => s.elements.length === 0)
 
   return (
@@ -27,7 +36,20 @@ export default function App() {
 
       <Toolbar />
       <StylePanel />
-      <ZoomControls />
+      <div className="absolute bottom-4 left-4 flex gap-2">
+        <ZoomControls />
+        <HistoryControls />
+      </div>
+      <button
+        type="button"
+        title="Keyboard shortcuts (?)"
+        aria-label="Keyboard shortcuts"
+        className="absolute right-4 bottom-4 flex h-9 w-9 items-center justify-center rounded-lg border border-neutral-200 bg-white text-neutral-600 shadow-sm hover:bg-neutral-100"
+        onClick={() => useUiStore.getState().setHelpOpen(true)}
+      >
+        <CircleHelp size={18} />
+      </button>
+      <ShortcutsDialog />
     </main>
   )
 }
