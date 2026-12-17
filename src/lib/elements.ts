@@ -80,8 +80,27 @@ export type ImageElement = BaseElement & {
   rotation: number
 }
 
-/** Elements with a (possibly rotated) box: shapes, text and images. */
-export type BoxElement = ShapeElement | ImageElement
+/**
+ * A table. `columns` are the column widths and `rows` the row heights, in board pixels; `cells[row][col]`
+ * is each cell's text. Rows grow to fit their text. width and height always equal the sums of
+ * columns and rows (kept for the code that treats every box element alike).
+ * Lines and text use strokeColor; fillColor is the cells' background.
+ */
+export type TableElement = BaseElement & {
+  type: 'table'
+  width: number
+  height: number
+  rotation: number
+  columns: number[]
+  rows: number[]
+  cells: string[][]
+  fontSize: number
+  /** Whether the first row is a header: bold, on a shaded background. */
+  headerRow: boolean
+}
+
+/** Elements with a (possibly rotated) box: shapes, text, images and tables. */
+export type BoxElement = ShapeElement | ImageElement | TableElement
 
 /** Anything that can sit on the board. */
 export type BoardElement = BoxElement | PointsElement
@@ -90,6 +109,7 @@ export type BoardElement = BoxElement | PointsElement
 export type ElementPatch =
   | Partial<Omit<ShapeElement, 'id' | 'type'>>
   | Partial<Omit<ImageElement, 'id' | 'type'>>
+  | Partial<Omit<TableElement, 'id' | 'type'>>
   | Partial<Omit<LineElement, 'id' | 'type'>>
   | Partial<Omit<ArrowElement, 'id' | 'type'>>
   | Partial<Omit<FreedrawElement, 'id' | 'type'>>
@@ -121,7 +141,7 @@ export function isBox(element: BoardElement): element is BoxElement {
 
 /** Shapes and text: the box elements that have text. */
 export function isShape(element: BoardElement): element is ShapeElement {
-  return isBox(element) && element.type !== 'image'
+  return isBox(element) && element.type !== 'image' && element.type !== 'table'
 }
 
 export function hasLabel(element: BoardElement): element is ShapeElement & { type: LabelShapeType } {

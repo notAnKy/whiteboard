@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { rerouteArrows } from '../lib/arrows'
 import type { BoardElement, ElementPatch } from '../lib/elements'
+import type { Cell } from '../lib/tables'
 
 type ElementsStore = {
   /** Every element on the board, in drawing order: later ones sit on top. */
@@ -9,6 +10,8 @@ type ElementsStore = {
   selectedIds: string[]
   /** The element whose text is being typed into, if any. */
   editingId: string | null
+  /** For a table being edited: the cell being typed into. */
+  editingCell: Cell | null
 
   addElement: (element: BoardElement) => void
   addElements: (elements: BoardElement[]) => void
@@ -36,8 +39,10 @@ type ElementsStore = {
    */
   previewArrows: (overrides: BoardElement[], skip: string[]) => void
 
-  /** Open the text editor on an element. */
-  startEditing: (id: string) => void
+  /** Open the text editor on an element. For a table, on `cell` (the first cell if not given). */
+  startEditing: (id: string, cell?: Cell) => void
+  /** Move the table editor to another cell. */
+  setEditingCell: (cell: Cell) => void
   /**
    * Close the text editor. Text elements left empty are deleted.
    * With `select`, the element ends up selected (Esc); without, the selection is left alone (clicking away).
@@ -71,6 +76,7 @@ export const useElementsStore = create<ElementsStore>()((set) => ({
   elements: [],
   selectedIds: [],
   editingId: null,
+  editingCell: null,
 
   addElement: (element) => set((s) => withArrows([...s.elements, element])),
 
@@ -121,7 +127,13 @@ export const useElementsStore = create<ElementsStore>()((set) => ({
 
   previewArrows: (overrides, skip) => set((s) => ({ elements: rerouteArrows(s.elements, overrides, new Set(skip)) })),
 
-  startEditing: (id) => set({ editingId: id, selectedIds: [] }),
+  startEditing: (id, cell) =>
+    set((s) => {
+      const isTable = s.elements.find((el) => el.id === id)?.type === 'table'
+      return { editingId: id, editingCell: isTable ? (cell ?? { row: 0, col: 0 }) : null, selectedIds: [] }
+    }),
+
+  setEditingCell: (cell) => set({ editingCell: cell }),
 
   stopEditing: (select) =>
     set((s) => {
@@ -130,6 +142,7 @@ export const useElementsStore = create<ElementsStore>()((set) => ({
       const emptyText = element?.type === 'text' && element.text.trim() === ''
       return {
         editingId: null,
+        editingCell: null,
         ...withArrows(emptyText ? s.elements.filter((el) => el.id !== s.editingId) : s.elements),
         selectedIds: select && element && !emptyText ? [element.id] : s.selectedIds,
       }

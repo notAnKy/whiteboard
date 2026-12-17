@@ -14,6 +14,7 @@ const HIT_WIDTH = 10
 export function ElementsLayer({ zoom }: { zoom: number }) {
   const elements = useElementsStore((s) => s.elements)
   const editingId = useElementsStore((s) => s.editingId)
+  const editingCell = useElementsStore((s) => s.editingCell)
   const erasingIds = useUiStore((s) => s.erasingIds)
 
   return (
@@ -24,6 +25,7 @@ export function ElementsLayer({ zoom }: { zoom: number }) {
           element={element}
           hitStrokeWidth={HIT_WIDTH / zoom}
           editing={element.id === editingId}
+          editingCell={element.id === editingId ? editingCell : null}
           faded={erasingIds.includes(element.id)}
         />
       ))}

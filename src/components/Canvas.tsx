@@ -18,6 +18,7 @@ import { useToolStore } from '../store/toolStore'
 import { ElementsLayer } from './ElementsLayer'
 import { GridBackground } from './GridBackground'
 import { SelectionOverlay } from './SelectionOverlay'
+import { TableBar } from './TableBar'
 import { TextEditor } from './TextEditor'
 
 /** A small circle, centered on the pointer, for the eraser. */
@@ -125,6 +126,7 @@ export function Canvas() {
       </div>
       {/* Outside the canvas div, so clicks and drags inside the text box don't reach the tools. */}
       <TextEditor />
+      <TableBar />
     </>
   )
 }

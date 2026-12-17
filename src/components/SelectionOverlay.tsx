@@ -1,7 +1,7 @@
 import type Konva from 'konva'
 import type { KonvaEventObject } from 'konva/lib/Node'
 import { useEffect, useRef } from 'react'
-import { Circle, Layer, Rect, Transformer } from 'react-konva'
+import { Circle, Group, Layer, Rect, Transformer } from 'react-konva'
 import { findBindTarget } from '../lib/arrows'
 import {
   type BoardElement,
@@ -15,7 +15,9 @@ import {
   linePatchFromPoints,
   linePointsOnBoard,
   snapAngle,
+  type TableElement,
 } from '../lib/elements'
+import { cellBox, MIN_COLUMN_WIDTH, rowMinHeight, scaleTable, tableLayout } from '../lib/tables'
 import { measureText, MIN_FONT_SIZE, minHeightForLabel } from '../lib/text'
 import { ACCENT } from '../lib/theme'
 import { useElementsStore } from '../store/elementsStore'
@@ -48,6 +50,12 @@ function readTransform(node: Konva.Node, element: BoardElement): ElementPatch {
   const scaleY = Math.abs(node.scaleY())
   const rotation = node.rotation()
 
+  if (element.type === 'table') {
+    // Every column and row stretches; rows never get too short for their text.
+    const layout = scaleTable(element, scaleX, scaleY)
+    return { x: center.x - layout.width / 2, y: center.y - layout.height / 2, ...layout, rotation }
+  }
+
   if (element.type === 'text') {
     // Resizing text makes the letters bigger or smaller; the box then fits the text again.
     const fontSize = Math.max(MIN_FONT_SIZE, element.fontSize * scaleY)
@@ -73,6 +81,95 @@ function bakeTransform(node: Konva.Node, element: BoardElement): ElementPatch {
 function setCanvasCursor(e: KonvaEventObject<MouseEvent>, cursor: string) {
   const content = e.target.getStage()?.content
   if (content) content.style.cursor = cursor
+}
+
+/** Positions of the lines between consecutive sizes: [a, a+b, ...], without the last edge. */
+function innerLines(sizes: number[]): number[] {
+  const lines: number[] = []
+  let edge = 0
+  for (const size of sizes.slice(0, -1)) {
+    edge += size
+    lines.push(edge)
+  }
+  return lines
+}
+
+/**
+ * Drag handles on the lines between a table's columns and rows, plus a highlight on the cell the
+ * table bar acts on. Drawn in the table's own frame (turned with it).
+ */
+function TableControls({ table, zoom }: { table: TableElement; zoom: number }) {
+  const tableCell = useUiStore((s) => s.tableCell)
+  const half = 4 / zoom // handles are 8 screen pixels wide
+  const active =
+    tableCell?.tableId === table.id && tableCell.row < table.rows.length && tableCell.col < table.columns.length
+      ? cellBox(table, tableCell)
+      : null
+
+  /** Dragging the line after column (or row) `index`: that column gets wider or narrower; the table grows or shrinks with it. */
+  const resize = (kind: 'col' | 'row', index: number, e: KonvaEventObject<DragEvent>) => {
+    const current = useElementsStore.getState().elements.find((el) => el.id === table.id)
+    if (current?.type !== 'table') return
+    const sizes = kind === 'col' ? [...current.columns] : [...current.rows]
+    const start = sizes.slice(0, index).reduce((a, b) => a + b, 0)
+    const pos = (kind === 'col' ? e.target.x() : e.target.y()) + half
+    const min = kind === 'col' ? MIN_COLUMN_WIDTH : rowMinHeight(current, index)
+    sizes[index] = Math.max(min, pos - start)
+    // Keep the handle on the line, which may have stopped at its smallest size.
+    e.target.position(kind === 'col' ? { x: start + sizes[index] - half, y: 0 } : { x: 0, y: start + sizes[index] - half })
+    useElementsStore.getState().updateElement(table.id, tableLayout(current, kind === 'col' ? { columns: sizes } : { rows: sizes }))
+  }
+
+  // Where the lines between columns and between rows are (not the outer edges).
+  const columnLines = innerLines(table.columns)
+  const rowLines = innerLines(table.rows)
+  const handles = [
+    ...columnLines.map((x, col) => (
+      <Rect
+        key={`c${col}`}
+        name="control"
+        x={x - half}
+        y={0}
+        width={half * 2}
+        height={table.height}
+        fill="rgba(0,0,0,0)"
+        draggable
+        onDragMove={(e) => resize('col', col, e)}
+        onMouseEnter={(e) => setCanvasCursor(e, 'col-resize')}
+        onMouseLeave={(e) => setCanvasCursor(e, '')}
+      />
+    )),
+    ...rowLines.map((y, row) => (
+      <Rect
+        key={`r${row}`}
+        name="control"
+        x={0}
+        y={y - half}
+        width={table.width}
+        height={half * 2}
+        fill="rgba(0,0,0,0)"
+        draggable
+        onDragMove={(e) => resize('row', row, e)}
+        onMouseEnter={(e) => setCanvasCursor(e, 'row-resize')}
+        onMouseLeave={(e) => setCanvasCursor(e, '')}
+      />
+    )),
+  ]
+
+  return (
+    <Group
+      x={table.x + table.width / 2}
+      y={table.y + table.height / 2}
+      offsetX={table.width / 2}
+      offsetY={table.height / 2}
+      rotation={table.rotation}
+    >
+      {active && (
+        <Rect {...active} stroke={ACCENT} strokeWidth={2 / zoom} fill="rgba(99, 102, 241, 0.06)" listening={false} />
+      )}
+      {handles}
+    </Group>
+  )
 }
 
 type Props = {
@@ -103,6 +200,7 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
   const singleLinear: LinearElement | null = selected.length === 1 && isLinear(selected[0]) ? selected[0] : null
   const singleText = selected.length === 1 && selected[0].type === 'text'
   const singleImage = selected.length === 1 && selected[0].type === 'image'
+  const singleTable: TableElement | null = selected.length === 1 && selected[0].type === 'table' ? selected[0] : null
   const bindTarget = elements.find((el) => el.id === bindTargetId)
   // A single line or arrow gets end handles instead of a resize box.
   const transformKey = singleLinear ? '' : selectedIds.join(',')
@@ -230,6 +328,8 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
           listening={false}
         />
       )}
+
+      {singleTable && <TableControls table={singleTable} zoom={zoom} />}
 
       {singleLinear &&
         linePointsOnBoard(singleLinear).map((p, i) => (

@@ -3,6 +3,7 @@ import { pickTool } from '../lib/actions'
 import { isTypingTarget } from '../lib/dom'
 import { isShape } from '../lib/elements'
 import { useElementsStore } from '../store/elementsStore'
+import { useUiStore } from '../store/uiStore'
 
 const ARROWS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
@@ -16,7 +17,7 @@ const ARROWS: Record<string, [number, number]> = {
  * - Delete / Backspace: delete the selection
  * - Ctrl + A: select everything
  * - Arrow keys: nudge the selection 1px (Shift: 10px)
- * - Enter: type into the selected shape or text
+ * - Enter: type into the selected shape or text (for a table, into the cell last clicked)
  * - Esc: drop the selection
  */
 export function useEditShortcuts() {
@@ -46,6 +47,11 @@ export function useEditShortcuts() {
         if (selected && isShape(selected)) {
           e.preventDefault() // don't type the Enter into the editor that's about to open
           store.startEditing(selected.id)
+        } else if (selected?.type === 'table') {
+          e.preventDefault()
+          const active = useUiStore.getState().tableCell
+          const inRange = active?.tableId === selected.id && active.row < selected.rows.length && active.col < selected.columns.length
+          store.startEditing(selected.id, inRange ? { row: active.row, col: active.col } : undefined)
         }
       } else if (e.key in ARROWS && hasSelection) {
         e.preventDefault()

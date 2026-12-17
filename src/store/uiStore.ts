@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { Cell } from '../lib/tables'
 
 /** Short-lived on-screen hints that aren't part of the board itself. */
 type UiStore = {
@@ -8,6 +9,9 @@ type UiStore = {
   /** Elements the eraser has touched in the current drag; they're deleted when it lets go. */
   erasingIds: string[]
   setErasing: (ids: string[]) => void
+  /** The table cell last clicked or typed in: the table bar adds and removes rows and columns there. */
+  tableCell: (Cell & { tableId: string }) | null
+  setTableCell: (cell: (Cell & { tableId: string }) | null) => void
 }
 
 export const useUiStore = create<UiStore>()((set) => ({
@@ -15,4 +19,6 @@ export const useUiStore = create<UiStore>()((set) => ({
   setBindTarget: (id) => set((s) => (s.bindTargetId === id ? s : { bindTargetId: id })),
   erasingIds: [],
   setErasing: (ids) => set({ erasingIds: ids }),
+  tableCell: null,
+  setTableCell: (cell) => set({ tableCell: cell }),
 }))

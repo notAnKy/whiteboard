@@ -3,6 +3,7 @@ import { useElementsStore } from '../store/elementsStore'
 import { useToolStore } from '../store/toolStore'
 import type { Point } from './camera'
 import { type BoardElement, DEFAULT_STYLE, hasLabel, isShape, pointInElementBox } from './elements'
+import { cellAt } from './tables'
 import { DEFAULT_FONT_SIZE, measureText } from './text'
 import { isDrawingTool, type Tool } from './tools'
 
@@ -35,20 +36,22 @@ export function createTextAt(point: Point) {
 /**
  * The element whose text a click at `point` should edit: the one clicked on (`hitId`), or else
  * the topmost shape the point is inside of, so you can add a label by clicking in the middle of
- * an unfilled shape. Lines and arrows have no text.
+ * an unfilled shape. Lines, arrows, pen strokes and images have no text; tables have text in each cell.
  */
 export function textTargetAt(point: Point, hitId: string | null): BoardElement | undefined {
   const { elements } = useElementsStore.getState()
+  const hasText = (el: BoardElement) => isShape(el) || el.type === 'table'
   if (hitId) {
     const hit = elements.find((el) => el.id === hitId)
-    return hit && isShape(hit) ? hit : undefined
+    return hit && hasText(hit) ? hit : undefined
   }
-  return elements.findLast((el) => hasLabel(el) && pointInElementBox(el, point))
+  return elements.findLast((el) => (hasLabel(el) || el.type === 'table') && pointInElementBox(el, point))
 }
 
-/** Edit the text of whatever is at `point`, or make a new text element there. */
+/** Edit the text of whatever is at `point` (for a table, the cell there), or make a new text element there. */
 export function editOrCreateTextAt(point: Point, hitId: string | null) {
   const target = textTargetAt(point, hitId)
-  if (target) useElementsStore.getState().startEditing(target.id)
-  else createTextAt(point)
+  if (!target) createTextAt(point)
+  else if (target.type === 'table') useElementsStore.getState().startEditing(target.id, cellAt(target, point) ?? undefined)
+  else useElementsStore.getState().startEditing(target.id)
 }

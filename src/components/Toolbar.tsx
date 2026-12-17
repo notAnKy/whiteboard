@@ -13,6 +13,7 @@ import {
   Slash,
   Square,
   StickyNote,
+  Table2,
   Type,
 } from 'lucide-react'
 import { pickTool } from '../lib/actions'
@@ -40,6 +41,7 @@ const TOOL_BUTTONS: ToolButton[] = [
   { tool: 'line', label: 'Line', keys: 'L or 6', number: 6, Icon: Slash },
   { tool: 'text', label: 'Text', keys: 'T or 7', number: 7, Icon: Type },
   { tool: 'sticky', label: 'Sticky note', keys: 'S or 8', number: 8, Icon: StickyNote },
+  { tool: 'table', label: 'Table', keys: 'B', Icon: Table2 },
   { tool: 'pen', label: 'Pen', keys: 'P or 9', number: 9, Icon: Pencil },
   { tool: 'eraser', label: 'Eraser', keys: 'E or 0', number: 0, Icon: Eraser },
 ]

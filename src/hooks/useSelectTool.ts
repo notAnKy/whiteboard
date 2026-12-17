@@ -12,9 +12,11 @@ import {
 } from '../lib/elements'
 import { localPoint } from '../lib/dom'
 import { hitTest as hitTestStage } from '../lib/hitTest'
+import { cellAt } from '../lib/tables'
 import { useCameraStore } from '../store/cameraStore'
 import { useElementsStore } from '../store/elementsStore'
 import { useToolStore } from '../store/toolStore'
+import { useUiStore } from '../store/uiStore'
 
 type Gesture =
   /** Dragging the selected elements. `origins` is where each one started. */
@@ -57,6 +59,13 @@ export function useSelectTool(stageRef: RefObject<Konva.Stage | null>) {
     const selected = store.selectedIds
 
     if (hit) {
+      // Clicking in a table picks the cell the table bar's row/column buttons act on.
+      const hitElement = store.elements.find((el) => el.id === hit.id)
+      if (hitElement?.type === 'table') {
+        const cell = cellAt(hitElement, world)
+        if (cell) useUiStore.getState().setTableCell({ tableId: hitElement.id, ...cell })
+      }
+
       let next = selected
       if (e.shiftKey) {
         if (selected.includes(hit.id)) {

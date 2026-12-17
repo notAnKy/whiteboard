@@ -13,6 +13,14 @@ import {
   STICKY_COLOR,
   STICKY_SIZE,
 } from '../lib/elements'
+import {
+  evenSizes,
+  makeTable,
+  MIN_COLUMN_WIDTH,
+  NEW_TABLE_COLUMNS,
+  NEW_TABLE_ROWS,
+  tableLayout,
+} from '../lib/tables'
 import { DEFAULT_FONT_SIZE } from '../lib/text'
 import { type DrawingTool, isDrawingTool } from '../lib/tools'
 import { useCameraStore } from '../store/cameraStore'
@@ -52,6 +60,7 @@ function makeElement(
   const { x, y } = start
   if (tool === 'pen') return { id, type: 'freedraw', x, y, points: [0, 0], pressures, ...DEFAULT_STYLE }
   if (tool === 'line') return { id, type: 'line', x, y, points: [0, 0, 0, 0], ...DEFAULT_STYLE }
+  if (tool === 'table') return makeTable(id, x, y, DEFAULT_STYLE)
   if (tool === 'arrow') {
     return {
       id,
@@ -85,7 +94,8 @@ function makeElement(
  * Press, drag and release with a shape tool to draw it.
  * - Shift: square / circle, or snap a line or arrow to 15° steps
  * - Arrows starting or ending on a shape attach to it (the shape lights up); hold Ctrl to not attach
- * - Sticky notes can also be placed with a plain click, and open for typing straight away
+ * - Sticky notes and tables can also be placed with a plain click, and open for typing straight away
+ * - Tables: the drag sets the size of a 3 × 3 table (rows grow if too short for a line of text)
  * - The pen follows the pointer freely, and uses pen pressure on a tablet; it stays picked after each stroke
  */
 export function useDrawingTool() {
@@ -159,6 +169,18 @@ export function useDrawingTool() {
         ...linePatchFromPoints([drawing.start, end]),
         end: target ? { elementId: target.id } : null,
       })
+    } else if (drawing.tool === 'table') {
+      const table = store.elements.find((el) => el.id === drawing.id)
+      if (table?.type !== 'table') return
+      const box = boxFromDrag(drawing.start, point, e.shiftKey)
+      store.updateElement(drawing.id, {
+        x: box.x,
+        y: box.y,
+        ...tableLayout(table, {
+          columns: evenSizes(box.width, NEW_TABLE_COLUMNS, MIN_COLUMN_WIDTH),
+          rows: evenSizes(box.height, NEW_TABLE_ROWS),
+        }),
+      })
     } else if (drawing.tool === 'line') {
       const end = e.shiftKey ? snapAngle(drawing.start, point) : point
       store.updateElement(drawing.id, linePatchFromPoints([drawing.start, end]))
@@ -193,6 +215,20 @@ export function useDrawingTool() {
       })
       tooSmall = false
     }
+    if (tooSmall && drawing.tool === 'table') {
+      // A click places a standard-size table centered where you clicked.
+      const { columns, rows, cells, width, height } = makeTable(drawing.id, 0, 0, DEFAULT_STYLE)
+      updateElement(drawing.id, {
+        columns,
+        rows,
+        cells,
+        width,
+        height,
+        x: drawing.start.x - width / 2,
+        y: drawing.start.y - height / 2,
+      })
+      tooSmall = false
+    }
     if (tooSmall) removeElement(drawing.id)
 
     // Unless the tool is locked, go back to Select with the new shape selected, ready to adjust.
@@ -200,7 +236,7 @@ export function useDrawingTool() {
     if (!locked) setTool('select')
     if (tooSmall) return
 
-    if (drawing.tool === 'sticky' && e.type === 'pointerup') startEditing(drawing.id)
+    if ((drawing.tool === 'sticky' || drawing.tool === 'table') && e.type === 'pointerup') startEditing(drawing.id)
     else if (!locked) setSelection([drawing.id])
   }
 

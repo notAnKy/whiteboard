@@ -59,10 +59,16 @@ const measurer = new Konva.Text({ fontFamily: FONT_FAMILY, lineHeight: LINE_HEIG
  * Size of `text` drawn at `fontSize`. With `maxWidth`, lines wrap at word breaks to fit it;
  * without, the text is as wide as its longest line. Empty text still measures one line tall.
  */
-export function measureText(text: string, fontSize: number, maxWidth?: number): { width: number; height: number } {
+export function measureText(
+  text: string,
+  fontSize: number,
+  maxWidth?: number,
+  fontStyle: 'normal' | 'bold' = 'normal',
+): { width: number; height: number } {
   measurer.setAttrs({
     text: text === '' ? ' ' : text,
     fontSize,
+    fontStyle,
     width: maxWidth,
     wrap: maxWidth === undefined ? 'none' : 'word',
   })

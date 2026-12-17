@@ -8,7 +8,9 @@ import {
   hasLabel,
   type ImageElement,
   isLinear,
+  type TableElement,
 } from '../lib/elements'
+import { type Cell, CELL_PADDING, cellBox, cellFontStyle, HEADER_FILL } from '../lib/tables'
 import { freedrawOutline, penSize } from '../lib/freehand'
 import { FONT_FAMILY, LINE_HEIGHT, labelBox, labelLayout } from '../lib/text'
 
@@ -23,6 +25,8 @@ type Props = {
   editing: boolean
   /** True while the eraser is over it: drawn see-through until the eraser lets go. */
   faded: boolean
+  /** For a table being edited: the cell open in the text editor, whose text is hidden meanwhile. */
+  editingCell?: Cell | null
 }
 
 /** A pen stroke: the smooth outline from perfect-freehand, filled. Separate so the outline is only recomputed when the stroke changes. */
@@ -48,6 +52,64 @@ function ImageShape({ element }: { element: ImageElement }) {
   return <KonvaImage image={image} width={width} height={height} perfectDrawEnabled={false} />
 }
 
+/** A table: background, shaded header row, each cell's text, then the grid lines on top. */
+function TableShape({ element, editingCell }: { element: TableElement; editingCell: Cell | null }) {
+  const { width: w, height: h, columns, rows, strokeColor, strokeWidth } = element
+  const filled = element.fillColor !== 'transparent'
+  const line = { stroke: strokeColor, strokeWidth, listening: false, perfectDrawEnabled: false }
+
+  const lines = []
+  let x = 0
+  for (let col = 0; col < columns.length - 1; col++) {
+    x += columns[col]
+    lines.push(<Line key={`c${col}`} points={[x, 0, x, h]} {...line} />)
+  }
+  let y = 0
+  for (let row = 0; row < rows.length - 1; row++) {
+    y += rows[row]
+    lines.push(<Line key={`r${row}`} points={[0, y, w, y]} {...line} />)
+  }
+
+  const texts = []
+  for (let row = 0; row < rows.length; row++) {
+    for (let col = 0; col < columns.length; col++) {
+      const text = element.cells[row]?.[col]
+      if (!text || (editingCell?.row === row && editingCell.col === col)) continue
+      const box = cellBox(element, { row, col })
+      texts.push(
+        <Text
+          key={`${row}:${col}`}
+          x={box.x + CELL_PADDING}
+          y={box.y + CELL_PADDING}
+          width={Math.max(1, box.width - CELL_PADDING * 2)}
+          height={Math.max(1, box.height - CELL_PADDING * 2)}
+          text={text}
+          fontSize={element.fontSize}
+          fontFamily={FONT_FAMILY}
+          fontStyle={cellFontStyle(element, row)}
+          lineHeight={LINE_HEIGHT}
+          fill={strokeColor}
+          verticalAlign="middle"
+          wrap="word"
+          listening={false}
+          perfectDrawEnabled={false}
+        />,
+      )
+    }
+  }
+
+  return (
+    <>
+      {/* The whole table is clickable, even with no background color. */}
+      <Rect width={w} height={h} fill={filled ? element.fillColor : 'rgba(0,0,0,0)'} perfectDrawEnabled={false} />
+      {element.headerRow && <Rect width={w} height={rows[0]} fill={HEADER_FILL} listening={false} />}
+      {texts}
+      {lines}
+      <Rect width={w} height={h} {...line} cornerRadius={2} />
+    </>
+  )
+}
+
 /** Placement for a box element's Group: by its center, so rotating turns it around the middle. */
 function boxGroupProps(element: BoxElement) {
   const { width: w, height: h } = element
@@ -70,7 +132,13 @@ function boxGroupProps(element: BoxElement) {
  * them around the middle. Wrapped in memo so that while you change one shape, the
  * others don't redraw.
  */
-export const ElementShape = memo(function ElementShape({ element, hitStrokeWidth, editing, faded }: Props) {
+export const ElementShape = memo(function ElementShape({
+  element,
+  hitStrokeWidth,
+  editing,
+  faded,
+  editingCell = null,
+}: Props) {
   const opacity = faded ? 0.25 : 1
   const filled = element.fillColor !== 'transparent'
   const style = {
@@ -124,6 +192,14 @@ export const ElementShape = memo(function ElementShape({ element, hitStrokeWidth
     return (
       <Group {...boxGroupProps(element)} opacity={opacity}>
         <ImageShape element={element} />
+      </Group>
+    )
+  }
+
+  if (element.type === 'table') {
+    return (
+      <Group {...boxGroupProps(element)} opacity={opacity}>
+        <TableShape element={element} editingCell={editingCell} />
       </Group>
     )
   }
