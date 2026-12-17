@@ -1,16 +1,53 @@
 # Whiteboard
 
-An infinite-canvas whiteboard: draw shapes, connect them with arrows, add text, tables and screenshots, and save your boards.
+An infinite whiteboard that runs in the browser. Sketch ideas, draw flowcharts and UML diagrams, plan with sticky notes and tables, and save your boards as files on your own computer. No account needed.
 
-## Stack
+![The editor with a UML class diagram](docs/screenshots/editor.jpg)
 
-- React + TypeScript, built with Vite
-- Konva (`react-konva`) for the canvas
-- Zustand for app state
-- Tailwind CSS for the interface
-- IndexedDB (`idb-keyval`) for saving in the browser
+## Features
 
-## Run it
+**Drawing**
+- Rectangles, diamonds, ellipses, lines, arrows, text, sticky notes, tables and a freehand pen
+- Diagram shapes: start/end pill, input/output parallelogram, document, database cylinder, hexagon and a UML actor
+- Arrows that attach to shapes and follow them when they move, straight or with right-angle elbows
+- Arrowheads for UML and ER diagrams: arrow, open, hollow triangle, filled and hollow diamond, dot, bar and crow's foot
+- Images: paste a screenshot with Ctrl+V, drop picture files, or pick them from your computer
+
+**Editing**
+- Select, move, resize and rotate; group with Ctrl+G
+- Style panel: colors, fills, line width, dashed and dotted lines, font size, opacity, and a clean or hand-drawn look
+- Align and distribute, snap to grid, layer order
+- Undo and redo, copy and paste (also between tabs), duplicate
+- Tables with cell editing, Tab to move between cells, and resizable rows and columns
+
+**Templates**
+- UML: class, sequence, use case, activity and state machine diagrams
+- Software: flowchart, ER diagram, system architecture
+- Planning: mind map, Kanban board, SWOT, roadmap, org chart, retrospective
+- A library of single pieces (class box, actor, lifeline, entity, database and more)
+
+**Saving**
+- Your board is saved in the browser automatically and comes back when you return
+- Save to a `.board` file on your computer and open it again later. In Chrome and Edge, Ctrl+S saves straight back into the same file
+- Export the board, or just the selection, as a PNG picture
+
+**Anywhere**
+- Works with mouse, trackpad, pen and touch: two fingers pan and pinch to zoom
+- Install it as an app from Chrome or Edge; it then works offline and opens `.board` files
+
+## Screenshots
+
+| Templates gallery | Hand-drawn look |
+| --- | --- |
+| ![Templates gallery](docs/screenshots/templates.jpg) | ![A flowchart in the hand-drawn look](docs/screenshots/flowchart-hand-drawn.jpg) |
+
+| UML sequence diagram | Kanban board |
+| --- | --- |
+| ![A UML sequence diagram](docs/screenshots/sequence-diagram.jpg) | ![A Kanban board with sticky notes](docs/screenshots/kanban.jpg) |
+
+## Getting started
+
+You need [Node.js](https://nodejs.org/) 20.19 or newer (or 22.12+).
 
 ```bash
 npm install
@@ -19,9 +56,46 @@ npm run dev
 
 Then open the address it prints (usually http://localhost:5173).
 
-## Scripts
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Start the development server |
+| `npm run build` | Type-check and build for production into `dist/` |
+| `npm run preview` | Serve the production build locally (this is where installing and offline use can be tried) |
+| `npm run lint` | Check the code with oxlint |
 
-- `npm run dev`: start the dev server
-- `npm run build`: type-check and build for production into `dist/`
-- `npm run preview`: serve the production build locally
-- `npm run lint`: lint the code
+## Keyboard shortcuts
+
+Press `?` in the app to see them all. The main ones:
+
+| Keys | Action |
+| --- | --- |
+| `V` `H` `R` `D` `O` `A` `L` `T` `S` `B` `P` `E` | Select, hand, rectangle, diamond, ellipse, arrow, line, text, sticky note, table, pen, eraser |
+| `Ctrl + Z` / `Ctrl + Shift + Z` | Undo / redo |
+| `Ctrl + C` / `Ctrl + V` / `Ctrl + D` | Copy / paste / duplicate |
+| `Ctrl + G` / `Ctrl + Shift + G` | Group / ungroup |
+| `Ctrl + S` / `Ctrl + O` | Save / open a `.board` file |
+| `Ctrl + Shift + E` | Export a PNG picture |
+| `Shift + 1` | Zoom to fit everything |
+| `Ctrl + '` | Snap to grid on or off |
+
+## Built with
+
+- [React](https://react.dev/) and TypeScript, built with [Vite](https://vite.dev/)
+- [Konva](https://konvajs.org/) (`react-konva`) for the canvas
+- [Zustand](https://zustand.docs.pmnd.rs/) for app state
+- [Tailwind CSS](https://tailwindcss.com/) for the interface
+- [rough.js](https://roughjs.com/) for the hand-drawn look and [perfect-freehand](https://github.com/steveruizok/perfect-freehand) for pen strokes
+- [idb-keyval](https://github.com/jakearchibald/idb-keyval) for saving in the browser
+- [vite-plugin-pwa](https://vite-pwa-org.netlify.app/) for the installable, offline app
+
+## Project layout
+
+```
+src/
+  components/   the canvas, toolbar, style panel, dialogs and menus
+  hooks/        tools (select, draw, text, eraser) and keyboard, camera and clipboard handling
+  lib/          element types and geometry, arrows, tables, templates, saving and export
+  store/        app state: elements, camera, history, style, files and settings
+public/         favicon and app icons
+docs/           screenshots for this README
+```
