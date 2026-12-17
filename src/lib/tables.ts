@@ -60,7 +60,12 @@ export function evenSizes(total: number, count: number, min = 0): number[] {
 }
 
 /** A new, empty table with its top-left corner at (x, y). Row heights start at the smallest that fits a line. */
-export function makeTable(id: string, x: number, y: number, style: ElementStyle & { seed: number }): TableElement {
+export function makeTable(
+  id: string,
+  x: number,
+  y: number,
+  style: ElementStyle & { seed: number; groupIds: string[] },
+): TableElement {
   const table: TableElement = {
     id,
     type: 'table',

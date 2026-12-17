@@ -1,7 +1,9 @@
 import type { Point } from './camera'
 
+/** Extra diagram shapes, drawn from an SVG outline (see lib/shapes.ts). */
+export type PathShapeType = 'parallelogram' | 'cylinder' | 'document' | 'hexagon' | 'pill' | 'actor'
 /** Box-shaped element kinds. Text is a box too: it just has no outline. */
-export type ShapeType = 'rectangle' | 'diamond' | 'ellipse' | 'sticky' | 'text'
+export type ShapeType = 'rectangle' | 'diamond' | 'ellipse' | 'sticky' | 'text' | PathShapeType
 /** Shapes that show their text as a label inside them (everything boxy except plain text). */
 export type LabelShapeType = Exclude<ShapeType, 'text'>
 
@@ -27,6 +29,11 @@ type BaseElement = {
   opacity: number
   /** Fixes the random wobble of a hand-drawn element, so it looks the same every time it's drawn. */
   seed: number
+  /**
+   * The groups the element is in, innermost first (Ctrl+G). Clicking any element of a group selects
+   * the whole outermost group.
+   */
+  groupIds: string[]
 }
 
 /** The look of an element, as set in the style panel. */
@@ -59,14 +66,28 @@ export type LineElement = BaseElement & {
 /** An arrow end attached to a shape. The end sits on the shape's outline, aimed at its center. */
 export type Binding = { elementId: string }
 
-/** A line with arrowheads whose ends can be attached to shapes, so it follows them when they move. */
+/**
+ * Arrow end styles, including the ones UML and ER diagrams use:
+ * - arrow: filled triangle. open: two lines (dependency, navigable association)
+ * - triangle: hollow triangle (inheritance). diamond / diamond-outline: composition / aggregation
+ * - circle: filled dot. bar: a line across (ER "one"). crowfoot: three prongs (ER "many")
+ */
+export type Arrowhead = 'arrow' | 'open' | 'triangle' | 'diamond' | 'diamond-outline' | 'circle' | 'bar' | 'crowfoot'
+export const ARROWHEADS: Arrowhead[] = ['arrow', 'open', 'triangle', 'diamond', 'diamond-outline', 'circle', 'bar', 'crowfoot']
+
+/**
+ * A line with arrowheads whose ends can be attached to shapes, so it follows them when they move.
+ * An elbow arrow goes in straight horizontal and vertical pieces; its middle points are worked out
+ * from its ends (see elbowRoute).
+ */
 export type ArrowElement = BaseElement & {
   type: 'arrow'
   points: number[]
   start: Binding | null
   end: Binding | null
-  startHead: boolean
-  endHead: boolean
+  startArrowhead: Arrowhead | null
+  endArrowhead: Arrowhead | null
+  elbow: boolean
 }
 
 /** Straight-segment elements whose ends can be dragged: lines and arrows. */

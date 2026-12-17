@@ -4,6 +4,7 @@ import { cameraToFit } from '../lib/camera'
 import { duplicateSelection } from '../lib/clipboard'
 import { isTypingTarget } from '../lib/dom'
 import { openBoardPicker, saveBoard, saveBoardAs } from '../lib/fileActions'
+import { groupSelection, ungroupSelection } from '../lib/groups'
 import { type BoardElement, getElementBounds, isShape, unionBoxes } from '../lib/elements'
 import { useCameraStore } from '../store/cameraStore'
 import { useElementsStore } from '../store/elementsStore'
@@ -28,6 +29,7 @@ function zoomToElements(elements: BoardElement[], maxZoom: number) {
  * - Ctrl + Z: undo. Ctrl + Shift + Z or Ctrl + Y: redo
  * - Delete / Backspace: delete the selection
  * - Ctrl + A: select everything. Ctrl + D: duplicate the selection
+ * - Ctrl + G: group the selection. Ctrl + Shift + G: ungroup
  * - Ctrl + ] / Ctrl + [: bring forward / send backward (with Shift: to the front / back)
  * - Shift + 1: zoom to fit everything. Shift + 2: zoom to the selection
  * - Arrow keys: nudge the selection 1px (Shift: 10px)
@@ -70,6 +72,10 @@ export function useEditShortcuts() {
         } else if (key === 'e' && e.shiftKey) {
           e.preventDefault()
           useUiStore.getState().setExportOpen(true)
+        } else if (key === 'g') {
+          e.preventDefault()
+          if (e.shiftKey) ungroupSelection()
+          else groupSelection()
         } else if (key === 'd') {
           e.preventDefault() // stop the browser's bookmark dialog
           duplicateSelection()

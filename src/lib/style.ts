@@ -1,11 +1,11 @@
 import { useElementsStore } from '../store/elementsStore'
 import { type CurrentStyle, useStyleStore } from '../store/styleStore'
-import { type BoardElement, type ElementPatch, hasLabel } from './elements'
+import { type BoardElement, type ElementPatch, hasLabel, linePointsOnBoard } from './elements'
 import { tableLayout } from './tables'
 import { measureText, minHeightForLabel } from './text'
 import type { Tool } from './tools'
 
-/** A setting in the style panel. 'arrowheads' covers startHead and endHead. */
+/** A setting in the style panel. 'arrowheads' covers both ends; 'arrowType' is straight or elbow. */
 export type StyleKey =
   | 'strokeColor'
   | 'fillColor'
@@ -15,10 +15,11 @@ export type StyleKey =
   | 'roughness'
   | 'fontSize'
   | 'arrowheads'
+  | 'arrowType'
   | 'opacity'
 
 /** A change made in the style panel. */
-export type StylePatch = Partial<CurrentStyle & { startHead: boolean; endHead: boolean }>
+export type StylePatch = Partial<CurrentStyle>
 
 export type ElementKind = BoardElement['type']
 
@@ -33,10 +34,16 @@ const SETTINGS: Record<ElementKind, StyleKey[]> = {
   sticky: ['strokeColor', 'fillColor', 'fontSize', 'opacity'],
   text: ['strokeColor', 'fontSize', 'opacity'],
   line: LINE,
-  arrow: [...LINE, 'arrowheads'],
+  arrow: [...LINE, 'arrowheads', 'arrowType'],
   freedraw: ['strokeColor', 'strokeWidth', 'opacity'],
   image: ['opacity'],
   table: ['strokeColor', 'fillColor', 'strokeWidth', 'fontSize', 'opacity'],
+  pill: OUTLINED,
+  parallelogram: OUTLINED,
+  document: OUTLINED,
+  cylinder: OUTLINED,
+  hexagon: OUTLINED,
+  actor: OUTLINED,
 }
 
 /** What each tool makes, so the panel can show its settings before anything is drawn. */
@@ -50,6 +57,12 @@ const TOOL_KINDS: Partial<Record<Tool, ElementKind>> = {
   line: 'line',
   pen: 'freedraw',
   text: 'text',
+  pill: 'pill',
+  parallelogram: 'parallelogram',
+  document: 'document',
+  cylinder: 'cylinder',
+  hexagon: 'hexagon',
+  actor: 'actor',
 }
 
 export function toolKind(tool: Tool): ElementKind | undefined {
@@ -61,8 +74,11 @@ export function settingsFor(kinds: ElementKind[]): Set<StyleKey> {
   return new Set(kinds.flatMap((kind) => SETTINGS[kind]))
 }
 
-function settingOf(key: keyof StylePatch): StyleKey {
-  return key === 'startHead' || key === 'endHead' ? 'arrowheads' : key
+/** The panel setting a style value belongs to. */
+export function settingOf(key: keyof StylePatch): StyleKey {
+  if (key === 'startArrowhead' || key === 'endArrowhead') return 'arrowheads'
+  if (key === 'elbow') return 'arrowType'
+  return key
 }
 
 /** The part of a style change that applies to this element (resizing it to fit a new font size), or null. */
@@ -75,6 +91,13 @@ export function stylePatchFor(element: BoardElement, patch: StylePatch): Element
   // A sticky note always has paper.
   if (element.type === 'sticky' && out.fillColor === 'transparent') delete out.fillColor
   if (Object.keys(out).length === 0) return null
+
+  // A straight arrow keeps just its two ends (an elbow arrow's corners are worked out from them).
+  if (out.elbow === false && element.type === 'arrow' && element.elbow) {
+    const points = linePointsOnBoard(element)
+    const last = points[points.length - 1]
+    out.points = [0, 0, last.x - points[0].x, last.y - points[0].y]
+  }
 
   const fontSize = out.fontSize as number | undefined
   if (fontSize !== undefined) {
@@ -111,7 +134,7 @@ export function applyStyle(patch: StylePatch) {
   }
   if (Object.keys(patches).length > 0) useElementsStore.getState().updateElements(patches)
 
-  const { startHead: _startHead, endHead: _endHead, ...defaults } = patch
+  const defaults = { ...patch }
   // A sticky note's paper color isn't a good background for the next rectangle, so it isn't remembered.
   if (targets.length > 0 && targets.every((el) => el.type === 'sticky')) delete defaults.fillColor
   if (Object.keys(defaults).length > 0) useStyleStore.getState().setStyle(defaults)

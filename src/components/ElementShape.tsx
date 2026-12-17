@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react'
-import { Arrow, Ellipse, Group, Image as KonvaImage, Line, Path, Rect, Text } from 'react-konva'
+import { Ellipse, Group, Image as KonvaImage, Line, Path, Rect, Text } from 'react-konva'
 import { useBoardImage } from '../hooks/useBoardImage'
 import {
   type BoardElement,
@@ -12,10 +12,12 @@ import {
   type ShapeElement,
   type TableElement,
 } from '../lib/elements'
-import { arrowheadSize, CORNER_RADIUS, dashFor, type SketchPath, sketchLine, sketchShape } from '../lib/sketch'
+import { arrowheadShape, retractEnds } from '../lib/arrowheads'
+import { CORNER_RADIUS, dashFor, type SketchPath, sketchArrowhead, sketchLine, sketchShape } from '../lib/sketch'
+import { isPathShape, shapePath } from '../lib/shapes'
 import { type Cell, CELL_PADDING, cellBox, cellFontStyle, HEADER_FILL } from '../lib/tables'
 import { freedrawOutline, penSize } from '../lib/freehand'
-import { FONT_FAMILY, LINE_HEIGHT, labelBox, labelLayout } from '../lib/text'
+import { actorFigureHeight, FONT_FAMILY, LINE_HEIGHT, labelBox, labelLayout } from '../lib/text'
 
 /** See-through, but still counts as filled for clicks (Konva's hit area ignores the fill's color). */
 const CLEAR = 'rgba(0,0,0,0)'
@@ -54,10 +56,10 @@ function SketchPaths({ paths, dash }: { paths: SketchPath[]; dash?: number[] }) 
   )
 }
 
-type OutlinedShapeElement = ShapeElement & { type: 'rectangle' | 'ellipse' | 'diamond' }
+type OutlinedShapeElement = ShapeElement & { type: Exclude<ShapeElement['type'], 'sticky' | 'text'> }
 
 /**
- * A rectangle, ellipse or diamond. The plain Konva shape is always there as the click target
+ * A rectangle, ellipse, diamond, or one of the outline shapes (cylinder, actor...). The plain Konva shape is always there as the click target
  * (inside included when there's a background). Clean: it's what you see, plus fill lines for a
  * line-pattern background. Hand-drawn: it's invisible, and the rough.js version is drawn instead.
  */
@@ -66,9 +68,18 @@ function OutlinedShape({ element, hitStrokeWidth }: { element: OutlinedShapeElem
   const filled = element.fillColor !== 'transparent'
   const hatched = filled && element.fillStyle !== 'solid'
   const sketchy = roughness > 0
+  const isActor = element.type === 'actor'
+  // An actor's figure leaves room for its name below.
+  const figureHeight = isActor ? actorFigureHeight(element) : h
+  const outline = isPathShape(element.type) ? shapePath(element.type, w, h, figureHeight) : null
   const paths = useMemo(
-    () => (sketchy ? sketchShape(element) : hatched ? sketchShape(element).filter((p) => !p.dashable) : []),
-    [element, sketchy, hatched],
+    () =>
+      sketchy
+        ? sketchShape(element, figureHeight)
+        : hatched
+          ? sketchShape(element, figureHeight).filter((p) => !p.dashable)
+          : [],
+    [element, sketchy, hatched, figureHeight],
   )
   const dash = dashFor(element.strokeStyle, element.strokeWidth)
 
@@ -91,7 +102,10 @@ function OutlinedShape({ element, hitStrokeWidth }: { element: OutlinedShapeElem
 
   return (
     <>
+      {/* A stick figure is mostly gaps: the whole box is clickable. */}
+      {isActor && <Rect width={w} height={h} fill={CLEAR} perfectDrawEnabled={false} />}
       {!sketchy && <SketchPaths paths={paths} />}
+      {outline && <Path data={outline} {...props} />}
       {element.type === 'rectangle' && (
         <Rect width={w} height={h} cornerRadius={Math.min(CORNER_RADIUS, w / 4, h / 4)} {...props} />
       )}
@@ -102,40 +116,70 @@ function OutlinedShape({ element, hitStrokeWidth }: { element: OutlinedShapeElem
   )
 }
 
-/** A line or arrow: plain Konva line (the click target), or rough.js on top of an invisible one. */
+/** The heads at both ends of an arrow (none for a line), and the line pulled back under them. */
+function arrowParts(element: LinearElement) {
+  const pts = element.points
+  const n = pts.length
+  if (element.type !== 'arrow' || n < 4) return { shaft: pts, heads: [] }
+  const heads = []
+  let startBack = 0
+  let endBack = 0
+  if (element.endArrowhead) {
+    const head = arrowheadShape(element.endArrowhead, [pts[n - 2], pts[n - 1]], [pts[n - 4], pts[n - 3]], element.strokeWidth)
+    heads.push(head)
+    endBack = head.retract
+  }
+  if (element.startArrowhead) {
+    const head = arrowheadShape(element.startArrowhead, [pts[0], pts[1]], [pts[2], pts[3]], element.strokeWidth)
+    heads.push(head)
+    startBack = head.retract
+  }
+  return { shaft: retractEnds(pts, startBack, endBack), heads }
+}
+
+/**
+ * A line or arrow. An invisible line along the whole length is the click target; on top go the
+ * visible line (pulled back under closed arrowheads) and the heads. Clean, or hand-drawn with rough.js.
+ */
 function LinearShape({ element, hitStrokeWidth }: { element: LinearElement; hitStrokeWidth: number }) {
   const sketchy = element.roughness > 0
-  const paths = useMemo(() => (sketchy ? sketchLine(element) : []), [element, sketchy])
+  const { shaft, heads } = useMemo(() => arrowParts(element), [element])
+  const sketch = useMemo(() => {
+    if (!sketchy) return []
+    const paths = sketchLine(element, shaft)
+    if (element.type === 'arrow') for (const head of heads) paths.push(...sketchArrowhead(element, head.d, head.filled))
+    return paths
+  }, [element, sketchy, shaft, heads])
   const dash = dashFor(element.strokeStyle, element.strokeWidth)
-  const props = {
-    points: element.points,
+  const line = {
     stroke: element.strokeColor,
     strokeWidth: element.strokeWidth,
-    hitStrokeWidth: Math.max(element.strokeWidth, hitStrokeWidth),
-    dash,
     lineJoin: 'round' as const,
     lineCap: 'round' as const,
-    opacity: sketchy ? 0 : 1,
     perfectDrawEnabled: false,
   }
-  const head = arrowheadSize(element.strokeWidth)
 
   return (
     <>
-      {element.type === 'arrow' ? (
-        <Arrow
-          {...props}
-          // The heads are filled triangles in the line's color (Konva draws them without the dash).
-          fill={element.strokeColor}
-          pointerLength={head}
-          pointerWidth={head}
-          pointerAtBeginning={element.startHead}
-          pointerAtEnding={element.endHead}
-        />
+      <Line
+        points={element.points}
+        stroke="#000"
+        strokeWidth={element.strokeWidth}
+        hitStrokeWidth={Math.max(element.strokeWidth, hitStrokeWidth)}
+        opacity={0}
+        perfectDrawEnabled={false}
+      />
+      {sketchy ? (
+        <SketchPaths paths={sketch} dash={dash} />
       ) : (
-        <Line {...props} />
+        <>
+          <Line points={shaft} {...line} dash={dash} listening={false} />
+          {heads.map((head, i) => (
+            // Heads keep solid edges even on a dashed arrow.
+            <Path key={i} data={head.d} {...line} fill={head.filled ? element.strokeColor : undefined} listening={false} />
+          ))}
+        </>
       )}
-      {sketchy && <SketchPaths paths={paths} dash={dash} />}
     </>
   )
 }
@@ -299,13 +343,16 @@ export const ElementShape = memo(function ElementShape({
   let label = null
   if (hasLabel(element) && element.text) {
     const box = labelBox(element)
-    const { align, verticalAlign } = labelLayout(element.type)
-    label = <Text {...box} {...textStyle} align={align} verticalAlign={verticalAlign} wrap="word" />
+    const { align, verticalAlign, wrap } = labelLayout(element.type)
+    label = <Text {...box} {...textStyle} align={align} verticalAlign={verticalAlign} wrap={wrap ? 'word' : 'none'} />
   }
 
   return (
     <Group {...boxGroupProps(element)} opacity={opacity}>
       {(element.type === 'rectangle' || element.type === 'ellipse' || element.type === 'diamond') && (
+        <OutlinedShape element={element as OutlinedShapeElement} hitStrokeWidth={hitStrokeWidth} />
+      )}
+      {isPathShape(element.type) && (
         <OutlinedShape element={element as OutlinedShapeElement} hitStrokeWidth={hitStrokeWidth} />
       )}
       {element.type === 'sticky' && (

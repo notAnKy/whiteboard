@@ -12,6 +12,7 @@ import {
   STICKY_COLOR,
   STICKY_SIZE,
 } from '../lib/elements'
+import { ACTOR_SIZE } from '../lib/shapes'
 import {
   evenSizes,
   makeTable,
@@ -23,7 +24,7 @@ import {
 import { type DrawingTool, isDrawingTool } from '../lib/tools'
 import { useCameraStore } from '../store/cameraStore'
 import { useElementsStore } from '../store/elementsStore'
-import { currentFontSize, newElementStyle } from '../store/styleStore'
+import { currentArrowStyle, currentFontSize, newElementDefaults } from '../store/styleStore'
 import { useToolStore } from '../store/toolStore'
 import { useUiStore } from '../store/uiStore'
 
@@ -57,7 +58,7 @@ function makeElement(
   pressures: number[] | null,
 ): BoardElement {
   const { x, y } = start
-  const style = newElementStyle()
+  const style = newElementDefaults()
   if (tool === 'pen') return { id, type: 'freedraw', x, y, points: [0, 0], pressures, ...style }
   if (tool === 'line') return { id, type: 'line', x, y, points: [0, 0, 0, 0], ...style }
   if (tool === 'table') return makeTable(id, x, y, style)
@@ -70,8 +71,7 @@ function makeElement(
       points: [0, 0, 0, 0],
       start: startBindId ? { elementId: startBindId } : null,
       end: null,
-      startHead: false,
-      endHead: true,
+      ...currentArrowStyle(),
       ...style,
     }
   }
@@ -94,7 +94,8 @@ function makeElement(
  * Press, drag and release with a shape tool to draw it.
  * - Shift: square / circle, or snap a line or arrow to 15° steps
  * - Arrows starting or ending on a shape attach to it (the shape lights up); hold Ctrl to not attach
- * - Sticky notes and tables can also be placed with a plain click, and open for typing straight away
+ * - Sticky notes and tables can also be placed with a plain click, and open for typing straight away;
+ *   so can actors (stick figures), ready for their name
  * - Tables: the drag sets the size of a 3 × 3 table (rows grow if too short for a line of text)
  * - The pen follows the pointer freely, and uses pen pressure on a tablet; it stays picked after each stroke
  */
@@ -204,6 +205,17 @@ export function useDrawingTool() {
     let tooSmall =
       !element || (isShape(element) ? element.width < minSize && element.height < minSize : dragged < minSize)
 
+    // A plain click (no drag) places some things at a standard size.
+    const clicked = tooSmall
+    if (tooSmall && drawing.tool === 'actor') {
+      // A click places a standard-size actor centered where you clicked.
+      updateElement(drawing.id, {
+        x: drawing.start.x - ACTOR_SIZE.width / 2,
+        y: drawing.start.y - ACTOR_SIZE.height / 2,
+        ...ACTOR_SIZE,
+      })
+      tooSmall = false
+    }
     if (tooSmall && drawing.tool === 'sticky') {
       // A click places a standard-size note centered where you clicked.
       const half = STICKY_SIZE / 2
@@ -217,7 +229,7 @@ export function useDrawingTool() {
     }
     if (tooSmall && drawing.tool === 'table') {
       // A click places a standard-size table centered where you clicked.
-      const { columns, rows, cells, width, height } = makeTable(drawing.id, 0, 0, newElementStyle())
+      const { columns, rows, cells, width, height } = makeTable(drawing.id, 0, 0, newElementDefaults())
       updateElement(drawing.id, {
         columns,
         rows,
@@ -236,7 +248,8 @@ export function useDrawingTool() {
     if (!locked) setTool('select')
     if (tooSmall) return
 
-    if ((drawing.tool === 'sticky' || drawing.tool === 'table') && e.type === 'pointerup') startEditing(drawing.id)
+    const typeNow = drawing.tool === 'sticky' || drawing.tool === 'table' || (drawing.tool === 'actor' && clicked)
+    if (typeNow && e.type === 'pointerup') startEditing(drawing.id)
     else if (!locked) setSelection([drawing.id])
   }
 

@@ -3,6 +3,7 @@ import {
   type ArrowElement,
   type BoardElement,
   elementCenter,
+  getElementBounds,
   isBox,
   linePatchFromPoints,
   linePointsOnBoard,
@@ -74,8 +75,37 @@ export function outlinePoint(shape: BoxElement, toward: Point, gap = BIND_GAP): 
 }
 
 /**
+ * The path of an elbow arrow from `start` to `end`: straight horizontal and vertical pieces. It
+ * goes sideways first when the ends are further apart across than up and down, else up/down first.
+ * An end attached to a shape leaves from the middle of the side that faces the other end.
+ */
+export function elbowRoute(start: Point, end: Point, from?: BoxElement, to?: BoxElement, gap = BIND_GAP): Point[] {
+  const startRef = from ? elementCenter(from) : start
+  const endRef = to ? elementCenter(to) : end
+  const dx = endRef.x - startRef.x
+  const dy = endRef.y - startRef.y
+  const sideways = Math.abs(dx) >= Math.abs(dy)
+
+  // The middle of the facing side of a shape (its upright outline box, rotation aside).
+  const exit = (shape: BoxElement, toward: number): Point => {
+    const box = getElementBounds(shape)
+    const c = elementCenter(shape)
+    if (sideways) return { x: toward > 0 ? box.x + box.width + gap : box.x - gap, y: c.y }
+    return { x: c.x, y: toward > 0 ? box.y + box.height + gap : box.y - gap }
+  }
+  const s = from ? exit(from, sideways ? dx : dy) : start
+  const e = to ? exit(to, sideways ? -dx : -dy) : end
+
+  const points = sideways
+    ? [s, { x: (s.x + e.x) / 2, y: s.y }, { x: (s.x + e.x) / 2, y: e.y }, e]
+    : [s, { x: s.x, y: (s.y + e.y) / 2 }, { x: e.x, y: (s.y + e.y) / 2 }, e]
+  // Drop repeated points (when the ends already line up, it's one straight piece).
+  return points.filter((p, i) => i === 0 || Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y) > 0.01)
+}
+
+/**
  * Where an arrow's points should be, given the shapes its ends are attached to.
- * An attached end sits on its shape's outline, aimed at the shape's center from the next point
+ * Elbow arrows are routed with elbowRoute. Otherwise an attached end sits on its shape's outline, aimed at the shape's center from the next point
  * along the arrow (or, for a two-point arrow, from the other shape's center if that end is attached too).
  * Returns null if neither end is attached.
  */
@@ -87,6 +117,13 @@ export function routeArrow(
   const endShape = arrow.end ? byId.get(arrow.end.elementId) : undefined
   const from = startShape && isBox(startShape) ? startShape : undefined
   const to = endShape && isBox(endShape) ? endShape : undefined
+
+  if (arrow.elbow) {
+    // Elbow arrows are always re-routed from their two ends.
+    const ends = linePointsOnBoard(arrow)
+    const route = elbowRoute(ends[0], ends[ends.length - 1], from, to)
+    return linePatchFromPoints(route.length > 1 ? route : [route[0], route[0]])
+  }
   if (!from && !to) return null
 
   const points = linePointsOnBoard(arrow)
@@ -100,7 +137,9 @@ export function routeArrow(
 
 function samePoints(a: Pick<ArrowElement, 'x' | 'y' | 'points'>, b: Pick<ArrowElement, 'x' | 'y' | 'points'>) {
   const close = (m: number, n: number) => Math.abs(m - n) < 1e-6
-  return close(a.x, b.x) && close(a.y, b.y) && a.points.every((v, i) => close(v, b.points[i]))
+  return (
+    a.points.length === b.points.length && close(a.x, b.x) && close(a.y, b.y) && a.points.every((v, i) => close(v, b.points[i]))
+  )
 }
 
 /**
@@ -115,14 +154,15 @@ export function rerouteArrows(
   overrides: BoardElement[] = [],
   skip: Set<string> = new Set(),
 ): BoardElement[] {
-  if (!elements.some((el) => el.type === 'arrow' && (el.start || el.end))) return elements
+  const needsRoute = (el: BoardElement) => el.type === 'arrow' && (el.start || el.end || el.elbow)
+  if (!elements.some(needsRoute)) return elements
 
   const byId = new Map(elements.map((el) => [el.id, el]))
   for (const el of overrides) byId.set(el.id, el)
 
   let changed = false
   const next = elements.map((el) => {
-    if (el.type !== 'arrow' || (!el.start && !el.end) || skip.has(el.id)) return el
+    if (el.type !== 'arrow' || !needsRoute(el) || skip.has(el.id)) return el
     let arrow = el
     if (arrow.start && !byId.has(arrow.start.elementId)) arrow = { ...arrow, start: null }
     if (arrow.end && !byId.has(arrow.end.elementId)) arrow = { ...arrow, end: null }

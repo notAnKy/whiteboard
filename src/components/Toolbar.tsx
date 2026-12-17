@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { pickTool } from '../lib/actions'
 import { openImagePicker } from '../lib/images'
+import { MoreShapesMenu } from './MoreShapesMenu'
 import type { Tool } from '../lib/tools'
 import { useToolStore } from '../store/toolStore'
 
@@ -71,7 +72,9 @@ export function Toolbar() {
 
       <div className="mx-1 h-6 w-px bg-neutral-200" />
 
-      {TOOL_BUTTONS.map(({ tool: t, label, keys, number, Icon }) => (
+      {TOOL_BUTTONS.map(({ tool: t, label, keys, number, Icon }) => [
+        // The extra diagram shapes sit right after the basic shapes.
+        t === 'arrow' && <MoreShapesMenu key="more-shapes" />,
         <button
           key={t}
           type="button"
@@ -85,8 +88,8 @@ export function Toolbar() {
           {number !== undefined && (
             <span className="absolute right-0.5 bottom-0 text-[9px] leading-none text-neutral-400">{number}</span>
           )}
-        </button>
-      ))}
+        </button>,
+      ])}
 
       <div className="mx-1 h-6 w-px bg-neutral-200" />
 

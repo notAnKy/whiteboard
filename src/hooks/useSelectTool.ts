@@ -13,6 +13,7 @@ import {
 } from '../lib/elements'
 import { localPoint } from '../lib/dom'
 import { hitTest as hitTestStage } from '../lib/hitTest'
+import { expandToGroups } from '../lib/groups'
 import { cellAt } from '../lib/tables'
 import { useCameraStore } from '../store/cameraStore'
 import { useElementsStore } from '../store/elementsStore'
@@ -27,7 +28,8 @@ type Gesture =
 
 /**
  * The Select tool:
- * - Click a shape to select it; Shift + click adds or removes it
+ * - Click a shape to select it (and the rest of its group); Shift + click adds or removes it;
+ *   Ctrl + click picks one element inside a group
  * - Drag a selected shape (or inside the selection box) to move everything selected; with Alt, drag copies instead
  * - Drag on empty space to draw a selection box; shapes fully inside it get selected
  *
@@ -67,15 +69,17 @@ export function useSelectTool(stageRef: RefObject<Konva.Stage | null>) {
         if (cell) useUiStore.getState().setTableCell({ tableId: hitElement.id, ...cell })
       }
 
+      // The element and the rest of its group (Ctrl: just the element).
+      const picked = e.ctrlKey || e.metaKey ? [hit.id] : expandToGroups(store.elements, [hit.id])
       let next = selected
       if (e.shiftKey) {
         if (selected.includes(hit.id)) {
-          store.setSelection(selected.filter((id) => id !== hit.id))
+          store.setSelection(selected.filter((id) => !picked.includes(id)))
           return
         }
-        next = [...selected, hit.id]
-      } else if (!selected.includes(hit.id)) {
-        next = [hit.id]
+        next = [...new Set([...selected, ...picked])]
+      } else if (!selected.includes(hit.id) || e.ctrlKey || e.metaKey) {
+        next = picked
       }
       store.setSelection(next)
       startMove(e, world, e.altKey ? duplicateInPlace(next) : next)
@@ -124,7 +128,7 @@ export function useSelectTool(stageRef: RefObject<Konva.Stage | null>) {
       const box = boxFromDrag(gesture.start, world, false)
       setMarquee(box)
       const inside = store.elements.filter((el) => boxContainsBox(box, getElementBounds(el))).map((el) => el.id)
-      store.setSelection([...new Set([...gesture.keep, ...inside])])
+      store.setSelection([...new Set([...gesture.keep, ...expandToGroups(store.elements, inside)])])
     }
   }
 

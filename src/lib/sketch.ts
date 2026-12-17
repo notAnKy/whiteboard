@@ -1,6 +1,7 @@
 import rough from 'roughjs'
 import type { Drawable, Options } from 'roughjs/bin/core'
 import type { ArrowElement, LineElement, ShapeElement, StrokeStyle } from './elements'
+import { isPathShape, shapePath } from './shapes'
 
 const generator = rough.generator()
 
@@ -62,10 +63,17 @@ function roundedRectPath(w: number, h: number): string {
   return `M ${r} 0 L ${w - r} 0 Q ${w} 0 ${w} ${r} L ${w} ${h - r} Q ${w} ${h} ${w - r} ${h} L ${r} ${h} Q 0 ${h} 0 ${h - r} L 0 ${r} Q 0 0 ${r} 0 Z`
 }
 
-/** The hand-drawn version of a rectangle, ellipse or diamond, in its own frame (top-left at 0, 0). */
-export function sketchShape(el: Sketchable & Pick<ShapeElement, 'type' | 'width' | 'height'>): SketchPath[] {
+/**
+ * The hand-drawn version of a rectangle, ellipse, diamond or outline shape, in its own frame
+ * (top-left at 0, 0). `figureHeight` is how much of an actor's box its stick figure uses.
+ */
+export function sketchShape(
+  el: Sketchable & Pick<ShapeElement, 'type' | 'width' | 'height'>,
+  figureHeight = el.height,
+): SketchPath[] {
   const o = optionsFor(el)
   const { width: w, height: h } = el
+  if (isPathShape(el.type)) return toPaths(generator.path(shapePath(el.type, w, h, figureHeight), o))
   if (el.type === 'ellipse') return toPaths(generator.ellipse(w / 2, h / 2, w, h, o))
   if (el.type === 'diamond') {
     return toPaths(generator.polygon([[w / 2, 0], [w, h / 2], [w / 2, h], [0, h / 2]], o))
@@ -73,42 +81,24 @@ export function sketchShape(el: Sketchable & Pick<ShapeElement, 'type' | 'width'
   return toPaths(generator.path(roundedRectPath(w, h), o))
 }
 
-/** The three corners of an arrowhead at `tip`, pointing away from `from`. */
-export function arrowheadPoints(tip: [number, number], from: [number, number], size: number): [number, number][] {
-  const dx = tip[0] - from[0]
-  const dy = tip[1] - from[1]
-  const length = Math.hypot(dx, dy) || 1
-  const ux = dx / length
-  const uy = dy / length
-  const baseX = tip[0] - ux * size
-  const baseY = tip[1] - uy * size
-  const half = size / 2
-  return [tip, [baseX - uy * half, baseY + ux * half], [baseX + uy * half, baseY - ux * half]]
-}
-
-/** Size of an arrow's heads, growing with its line width. */
-export function arrowheadSize(strokeWidth: number): number {
-  return 10 + strokeWidth * 2
-}
-
-/** The hand-drawn version of a line or arrow, in its own frame (points measured from its start). */
-export function sketchLine(el: LineElement | ArrowElement): SketchPath[] {
+/**
+ * The hand-drawn version of a line or arrow's line (not its heads), through `points`
+ * ([x1, y1, x2, y2, ...] in its own frame; the element's own points by default).
+ */
+export function sketchLine(el: LineElement | ArrowElement, points: number[] = el.points): SketchPath[] {
   const o = optionsFor({ ...el, fillColor: 'transparent' })
   const pts: [number, number][] = []
-  for (let i = 0; i < el.points.length; i += 2) pts.push([el.points[i], el.points[i + 1]])
-  const paths = toPaths(generator.linearPath(pts, o))
-
-  if (el.type === 'arrow' && pts.length >= 2) {
-    // Heads are filled triangles in the line's color, with solid edges even on a dashed arrow.
-    const head = { ...o, fill: el.strokeColor, fillStyle: 'solid', disableMultiStroke: true }
-    const size = arrowheadSize(el.strokeWidth)
-    const last = pts.length - 1
-    if (el.endHead) paths.push(...toPaths(generator.polygon(arrowheadPoints(pts[last], pts[last - 1], size), head)).map(noDash))
-    if (el.startHead) paths.push(...toPaths(generator.polygon(arrowheadPoints(pts[0], pts[1], size), head)).map(noDash))
-  }
-  return paths
+  for (let i = 0; i < points.length; i += 2) pts.push([points[i], points[i + 1]])
+  return toPaths(generator.linearPath(pts, o))
 }
 
-function noDash(path: SketchPath): SketchPath {
-  return { ...path, dashable: false }
+/** The hand-drawn version of an arrowhead (SVG path data from arrowheadShape). Never dashed. */
+export function sketchArrowhead(el: ArrowElement, d: string, filled: boolean): SketchPath[] {
+  const o = {
+    ...optionsFor({ ...el, fillColor: 'transparent' }),
+    fill: filled ? el.strokeColor : undefined,
+    fillStyle: 'solid',
+    disableMultiStroke: true,
+  }
+  return toPaths(generator.path(d, o)).map((p) => ({ ...p, dashable: false }))
 }

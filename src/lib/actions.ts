@@ -2,7 +2,7 @@ import { nanoid } from 'nanoid'
 import { useElementsStore } from '../store/elementsStore'
 import { useToolStore } from '../store/toolStore'
 import type { Point } from './camera'
-import { currentFontSize, newElementStyle } from '../store/styleStore'
+import { currentFontSize, newElementDefaults } from '../store/styleStore'
 import { type BoardElement, hasLabel, isShape, pointInElementBox } from './elements'
 import { cellAt } from './tables'
 import { measureText } from './text'
@@ -29,7 +29,7 @@ export function createTextAt(point: Point) {
     rotation: 0,
     text: '',
     fontSize,
-    ...newElementStyle(),
+    ...newElementDefaults(),
   })
   store.startEditing(id)
 }

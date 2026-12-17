@@ -2,7 +2,7 @@ import { nanoid } from 'nanoid'
 import { useCameraStore } from '../store/cameraStore'
 import { useElementsStore } from '../store/elementsStore'
 import { type BoardFile, useFilesStore } from '../store/filesStore'
-import { newElementStyle, currentFontSize } from '../store/styleStore'
+import { newElementDefaults, currentFontSize } from '../store/styleStore'
 import { useToolStore } from '../store/toolStore'
 import { type Point, screenToWorld, viewportCenter } from './camera'
 import { type BoardElement, getElementBounds, unionBoxes } from './elements'
@@ -56,12 +56,18 @@ export function parseClipboard(text: string): ClipboardData | null {
  */
 export function cloneElements(elements: BoardElement[], dx: number, dy: number): BoardElement[] {
   const newIds = new Map(elements.map((el) => [el.id, nanoid()]))
+  // Copies form their own groups, separate from the originals' groups.
+  const newGroups = new Map<string, string>()
+  const regroup = (id: string) => {
+    if (!newGroups.has(id)) newGroups.set(id, nanoid())
+    return newGroups.get(id) as string
+  }
   const rebind = (binding: { elementId: string } | null) => {
     const id = binding && newIds.get(binding.elementId)
     return id ? { elementId: id } : null
   }
   return elements.map((el) => {
-    const copy = { ...el, id: newIds.get(el.id) as string, x: el.x + dx, y: el.y + dy }
+    const copy = { ...el, id: newIds.get(el.id) as string, x: el.x + dx, y: el.y + dy, groupIds: el.groupIds.map(regroup) }
     if (copy.type === 'arrow' && el.type === 'arrow') {
       copy.start = rebind(el.start)
       copy.end = rebind(el.end)
@@ -133,7 +139,7 @@ export function pasteText(text: string, screenPoint: Point = viewportCenter()) {
       rotation: 0,
       text: clean,
       fontSize,
-      ...newElementStyle(),
+      ...newElementDefaults(),
     },
   ])
 }

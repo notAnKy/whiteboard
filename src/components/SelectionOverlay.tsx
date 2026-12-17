@@ -332,7 +332,10 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
       {singleTable && <TableControls table={singleTable} zoom={zoom} />}
 
       {singleLinear &&
-        linePointsOnBoard(singleLinear).map((p, i) => (
+        linePointsOnBoard(singleLinear).map((p, i, all) => {
+          // An elbow arrow's corners follow its ends, so only the ends get handles.
+          const isElbowCorner = singleLinear.type === 'arrow' && singleLinear.elbow && i > 0 && i < all.length - 1
+          return isElbowCorner ? null : (
           <Circle
             key={i}
             name="control"
@@ -349,7 +352,8 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
             onMouseEnter={(e) => setCanvasCursor(e, 'move')}
             onMouseLeave={(e) => setCanvasCursor(e, '')}
           />
-        ))}
+          )
+        })}
 
       {marquee && (
         <Rect

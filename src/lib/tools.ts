@@ -1,5 +1,7 @@
+import type { PathShapeType } from './elements'
+
 /** Tools that make an element by dragging. */
-export type DrawingTool = 'rectangle' | 'diamond' | 'ellipse' | 'sticky' | 'table' | 'arrow' | 'line' | 'pen'
+export type DrawingTool = 'rectangle' | 'diamond' | 'ellipse' | 'sticky' | 'table' | 'arrow' | 'line' | 'pen' | PathShapeType
 export type Tool = 'hand' | 'select' | 'text' | 'eraser' | DrawingTool
 
 export function isDrawingTool(tool: Tool): tool is DrawingTool {

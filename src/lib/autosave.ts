@@ -3,7 +3,7 @@ import { useCameraStore } from '../store/cameraStore'
 import { useElementsStore } from '../store/elementsStore'
 import { type FileHandle, hasUnsavedChanges, useFileStore } from '../store/fileStore'
 import { type BoardFile, useFilesStore } from '../store/filesStore'
-import { type CurrentStyle, useStyleStore } from '../store/styleStore'
+import { type CurrentStyle, DEFAULT_ARROW_STYLE, useStyleStore } from '../store/styleStore'
 import { useUiStore } from '../store/uiStore'
 import { BOARD_TYPE, BOARD_VERSION, restoreElements, restoreFiles } from './boardFile'
 import { type Camera, clampZoom } from './camera'
@@ -53,7 +53,10 @@ function restoreStyle(raw: unknown): CurrentStyle {
   const [probe] = restoreElements([{ id: 'style', type: 'rectangle', x: 0, y: 0, width: 1, height: 1, ...s }])
   const { strokeColor, fillColor, strokeWidth, strokeStyle, fillStyle, roughness, opacity } = probe ?? DEFAULT_STYLE
   const fontSize = typeof s.fontSize === 'number' && s.fontSize > 0 ? s.fontSize : DEFAULT_FONT_SIZE
-  return { strokeColor, fillColor, strokeWidth, strokeStyle, fillStyle, roughness, opacity, fontSize }
+  // The same goes for the arrow settings, through a stand-in arrow.
+  const [arrow] = restoreElements([{ id: 'arrow', type: 'arrow', x: 0, y: 0, points: [0, 0, 1, 1], ...s }])
+  const { startArrowhead, endArrowhead, elbow } = arrow?.type === 'arrow' ? arrow : DEFAULT_ARROW_STYLE
+  return { strokeColor, fillColor, strokeWidth, strokeStyle, fillStyle, roughness, opacity, fontSize, startArrowhead, endArrowhead, elbow }
 }
 
 /** Put back the board saved in this browser, if there is one. Pictures no longer used are cleared out. */

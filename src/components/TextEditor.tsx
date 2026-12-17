@@ -99,20 +99,27 @@ export function TextEditor() {
   } else if (isShape(element)) {
     let area = { x: 0, y: 0, width: element.width + element.fontSize, height: element.height }
     let align: 'left' | 'center' = 'left'
+    let wrapLabel = true
     if (hasLabel(element)) {
       const box = labelBox(element)
       const layout = labelLayout(element.type)
-      const textHeight = measureText(element.text, element.fontSize, box.width).height
-      const y = layout.verticalAlign === 'middle' ? box.y + (box.height - textHeight) / 2 : box.y
+      const textHeight = measureText(element.text, element.fontSize, layout.wrap ? box.width : undefined).height
+      const y =
+        layout.verticalAlign === 'middle'
+          ? box.y + (box.height - textHeight) / 2
+          : layout.verticalAlign === 'bottom'
+            ? box.y + box.height - textHeight
+            : box.y
       area = { x: box.x, y, width: box.width, height: textHeight }
       align = layout.align
+      wrapLabel = layout.wrap
     }
     spec = {
       text: element.text,
       area,
       align,
       bold: false,
-      wrap: element.type !== 'text',
+      wrap: element.type !== 'text' && wrapLabel,
       onChange: (text) => {
         if (element.type === 'text') {
           // Plain text grows to fit what you type.

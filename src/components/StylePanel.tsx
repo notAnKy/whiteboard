@@ -1,7 +1,9 @@
-import { BringToFront, ChevronDown, ChevronUp, MoveLeft, MoveRight, SendToBack } from 'lucide-react'
+import { BringToFront, ChevronDown, ChevronUp, Group, SendToBack, Ungroup } from 'lucide-react'
 import type { ReactNode } from 'react'
-import type { BoardElement, FillStyle, Roughness, StrokeStyle } from '../lib/elements'
-import { applyStyle, type ElementKind, settingsFor, type StyleKey, type StylePatch, toolKind } from '../lib/style'
+import type { FillStyle, Roughness, StrokeStyle } from '../lib/elements'
+import { canGroup, canUngroup, groupSelection, ungroupSelection } from '../lib/groups'
+import { applyStyle, type ElementKind, settingOf, settingsFor, type StyleKey, type StylePatch, toolKind } from '../lib/style'
+import { ArrowheadPicker } from './ArrowheadPicker'
 import { useElementsStore } from '../store/elementsStore'
 import { type CurrentStyle, useStyleStore } from '../store/styleStore'
 import { useToolStore } from '../store/toolStore'
@@ -164,12 +166,11 @@ export function StylePanel() {
 
   const settings = settingsFor(kinds)
   /** The value shown for a setting: shared by every target that has it, or the current style when drawing. */
-  const valueOf = <K extends keyof CurrentStyle>(key: K, setting: StyleKey = key): CurrentStyle[K] | undefined => {
+  const valueOf = <K extends keyof CurrentStyle>(key: K, setting: StyleKey = settingOf(key)): CurrentStyle[K] | undefined => {
     if (targets.length === 0) return style[key]
     const having = targets.filter((el) => settingsFor([el.type]).has(setting))
     return shared(having.map((el) => (el as unknown as Record<string, CurrentStyle[K]>)[key]))
   }
-  const arrows = targets.filter((el): el is Extract<BoardElement, { type: 'arrow' }> => el.type === 'arrow')
 
   const set = (patch: StylePatch) => applyStyle(patch)
   const textOnly = kinds.every((k) => k === 'text' || k === 'sticky')
@@ -261,22 +262,21 @@ export function StylePanel() {
         </Section>
       )}
 
-      {arrows.length > 0 && (
+      {settings.has('arrowType') && (
+        <Section title="Arrow type">
+          <OptionButton title="Straight" active={valueOf('elbow') === false} onClick={() => set({ elbow: false })}>
+            {icon(<path d="M3 16 L17 4" strokeWidth="1.6" />)}
+          </OptionButton>
+          <OptionButton title="Elbow (right angles)" active={valueOf('elbow') === true} onClick={() => set({ elbow: true })}>
+            {icon(<path d="M3 15 H10 V5 H17" strokeWidth="1.6" strokeLinejoin="round" />)}
+          </OptionButton>
+        </Section>
+      )}
+
+      {settings.has('arrowheads') && (
         <Section title="Arrowheads">
-          <OptionButton
-            title="Arrowhead at the start"
-            active={arrows.every((a) => a.startHead)}
-            onClick={() => set({ startHead: !arrows.every((a) => a.startHead) })}
-          >
-            <MoveLeft size={18} strokeWidth={1.75} />
-          </OptionButton>
-          <OptionButton
-            title="Arrowhead at the end"
-            active={arrows.every((a) => a.endHead)}
-            onClick={() => set({ endHead: !arrows.every((a) => a.endHead) })}
-          >
-            <MoveRight size={18} strokeWidth={1.75} />
-          </OptionButton>
+          <ArrowheadPicker side="start" value={valueOf('startArrowhead')} onPick={(k) => set({ startArrowhead: k })} />
+          <ArrowheadPicker side="end" value={valueOf('endArrowhead')} onPick={(k) => set({ endArrowhead: k })} />
         </Section>
       )}
 
@@ -309,6 +309,21 @@ export function StylePanel() {
           <OptionButton title="Bring to front" active={false} onClick={() => reorderSelected('front')}>
             <BringToFront size={16} strokeWidth={1.75} />
           </OptionButton>
+        </Section>
+      )}
+
+      {targets.length > 0 && !editingId && (canGroup(targets) || canUngroup(targets)) && (
+        <Section title="Group">
+          {canGroup(targets) && (
+            <OptionButton title="Group (Ctrl + G)" active={false} onClick={groupSelection}>
+              <Group size={16} strokeWidth={1.75} />
+            </OptionButton>
+          )}
+          {canUngroup(targets) && (
+            <OptionButton title="Ungroup (Ctrl + Shift + G)" active={false} onClick={ungroupSelection}>
+              <Ungroup size={16} strokeWidth={1.75} />
+            </OptionButton>
+          )}
         </Section>
       )}
     </div>

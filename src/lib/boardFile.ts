@@ -1,5 +1,5 @@
 import type { BoardFile } from '../store/filesStore'
-import { DEFAULT_STYLE, type BoardElement, randomSeed } from './elements'
+import { ARROWHEADS, type Arrowhead, DEFAULT_STYLE, type BoardElement, randomSeed } from './elements'
 import { DEFAULT_FONT_SIZE } from './text'
 import { TABLE_FONT_SIZE } from './tables'
 
@@ -53,7 +53,32 @@ function oneOf<T>(value: unknown, allowed: readonly T[], fallback: T): T {
   return allowed.includes(value as T) ? (value as T) : fallback
 }
 
-const BOX_TYPES = ['rectangle', 'diamond', 'ellipse', 'sticky', 'text', 'image', 'table']
+const BOX_TYPES = [
+  'rectangle',
+  'diamond',
+  'ellipse',
+  'sticky',
+  'text',
+  'image',
+  'table',
+  'parallelogram',
+  'cylinder',
+  'document',
+  'hexagon',
+  'pill',
+  'actor',
+]
+
+/**
+ * An arrow end's style. Boards from before arrowhead styles had a yes/no (startHead/endHead),
+ * which becomes a plain arrow or nothing.
+ */
+function restoreArrowhead(value: unknown, oldFlag: unknown, oldDefault: boolean): Arrowhead | null {
+  if (value === null) return null
+  if (ARROWHEADS.includes(value as Arrowhead)) return value as Arrowhead
+  const had = typeof oldFlag === 'boolean' ? oldFlag : oldDefault
+  return had ? 'arrow' : null
+}
 
 /**
  * Turn elements read from a file or the browser back into board elements. Anything broken is left
@@ -78,6 +103,7 @@ export function restoreElements(items: unknown[]): BoardElement[] {
       roughness: oneOf(raw.roughness, [0, 1, 2], DEFAULT_STYLE.roughness),
       opacity: isNumber(raw.opacity) ? Math.min(1, Math.max(0, raw.opacity)) : 1,
       seed: isNumber(raw.seed) ? raw.seed : randomSeed(),
+      groupIds: Array.isArray(raw.groupIds) ? raw.groupIds.filter(isString) : [],
     } as Raw
 
     let element: Raw | null = null
@@ -121,9 +147,12 @@ export function restoreElements(items: unknown[]): BoardElement[] {
           ...element,
           start: isBinding(raw.start) ? raw.start : null,
           end: isBinding(raw.end) ? raw.end : null,
-          startHead: raw.startHead === true,
-          endHead: raw.endHead !== false,
+          startArrowhead: restoreArrowhead(raw.startArrowhead, raw.startHead, false),
+          endArrowhead: restoreArrowhead(raw.endArrowhead, raw.endHead, true),
+          elbow: raw.elbow === true,
         }
+        delete element.startHead
+        delete element.endHead
       } else if (raw.type === 'freedraw') {
         element = { ...element, pressures: isNumberArray(raw.pressures) ? raw.pressures : null }
       }
