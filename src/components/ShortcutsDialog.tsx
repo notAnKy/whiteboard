@@ -57,6 +57,14 @@ const SECTIONS: { title: string; items: Shortcut[] }[] = [
     ],
   },
   {
+    title: 'Files',
+    items: [
+      ['Ctrl + S', 'Save to a .board file'],
+      ['Ctrl + O', 'Open a .board file'],
+      ['Ctrl + Shift + E', 'Export a PNG picture'],
+    ],
+  },
+  {
     title: 'View',
     items: [
       ['Scroll, Space + drag', 'Move around'],

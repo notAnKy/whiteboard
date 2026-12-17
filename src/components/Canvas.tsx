@@ -1,5 +1,5 @@
 import type Konva from 'konva'
-import { type MouseEvent, type PointerEvent, useRef } from 'react'
+import { type MouseEvent, type PointerEvent, useEffect, useRef } from 'react'
 import { Stage } from 'react-konva'
 import { useCameraControls } from '../hooks/useCameraControls'
 import { useDrawingTool } from '../hooks/useDrawingTool'
@@ -9,6 +9,7 @@ import { useSelectTool } from '../hooks/useSelectTool'
 import { useTextTool } from '../hooks/useTextTool'
 import { useWindowSize } from '../hooks/useWindowSize'
 import { editOrCreateTextAt } from '../lib/actions'
+import { setBoardStage } from '../lib/exportImage'
 import { screenToWorld } from '../lib/camera'
 import { localPoint } from '../lib/dom'
 import { hitTest } from '../lib/hitTest'
@@ -44,6 +45,12 @@ export function Canvas() {
   const textTool = useTextTool(stageRef)
   const eraserTool = useEraserTool(stageRef)
   const imageInput = useImageInput(containerRef)
+
+  // Let image export draw from the stage.
+  useEffect(() => {
+    setBoardStage(stageRef.current)
+    return () => setBoardStage(null)
+  }, [])
 
   const toolCursor = isDrawingTool(tool)
     ? 'crosshair'
@@ -119,7 +126,7 @@ export function Canvas() {
         {imageInput.dragging && (
           <div className="pointer-events-none absolute inset-3 flex items-center justify-center rounded-xl border-2 border-dashed border-indigo-400 bg-indigo-50/40">
             <p className="rounded-md bg-white px-3 py-1.5 text-sm font-medium text-indigo-700 shadow-sm">
-              Drop images to add them to the board
+              Drop images to add them, or a .board file to open it
             </p>
           </div>
         )}

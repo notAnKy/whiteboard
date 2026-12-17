@@ -1,5 +1,6 @@
 import { type DragEvent, type RefObject, useEffect, useState } from 'react'
 import { isTypingTarget } from '../lib/dom'
+import { isBoardFile, openBoardFile } from '../lib/fileActions'
 import { insertImages, openImagePicker } from '../lib/images'
 import { setBoardPointer } from '../lib/pointer'
 
@@ -9,7 +10,7 @@ function hasFiles(e: DragEvent) {
 
 /**
  * Ways to put pictures on the board (pasting is in useClipboard):
- * - Dropping picture files on the board puts them where they're dropped
+ * - Dropping picture files on the board puts them where they're dropped (dropping a .board file opens it)
  * - The I key opens the file picker
  *
  * Also keeps track of where the mouse is over the board, which is where pasted things go.
@@ -72,6 +73,11 @@ export function useImageInput(containerRef: RefObject<HTMLDivElement | null>) {
       if (!hasFiles(e)) return
       e.preventDefault()
       setDragging(false)
+      const board = [...e.dataTransfer.files].find(isBoardFile)
+      if (board) {
+        void openBoardFile(board)
+        return
+      }
       const rect = e.currentTarget.getBoundingClientRect()
       void insertImages([...e.dataTransfer.files], { x: e.clientX - rect.left, y: e.clientY - rect.top })
     },

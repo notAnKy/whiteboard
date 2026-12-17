@@ -1,14 +1,18 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { CircleHelp } from 'lucide-react'
 import { Canvas } from './components/Canvas'
+import { ExportDialog } from './components/ExportDialog'
 import { HistoryControls } from './components/HistoryControls'
+import { MainMenu } from './components/MainMenu'
 import { ShortcutsDialog } from './components/ShortcutsDialog'
+import { Toast } from './components/Toast'
 import { StylePanel } from './components/StylePanel'
 import { Toolbar } from './components/Toolbar'
 import { ZoomControls } from './components/ZoomControls'
 import { useClipboard } from './hooks/useClipboard'
 import { useEditShortcuts } from './hooks/useEditShortcuts'
 import { useToolShortcuts } from './hooks/useToolShortcuts'
+import { loadSavedBoard, startAutosave } from './lib/autosave'
 import { useElementsStore } from './store/elementsStore'
 import { startHistory } from './store/historyStore'
 import { useUiStore } from './store/uiStore'
@@ -17,8 +21,33 @@ export default function App() {
   useToolShortcuts()
   useEditShortcuts()
   useClipboard()
-  useEffect(() => startHistory(), [])
   const isEmpty = useElementsStore((s) => s.elements.length === 0)
+  const [ready, setReady] = useState(false)
+
+  // Put back the board saved in this browser, then start recording undo steps and saving changes.
+  useEffect(() => {
+    let cancelled = false
+    let stop = () => {}
+    loadSavedBoard()
+      .catch(() => useUiStore.getState().showToast("Couldn't open the board saved in this browser."))
+      .finally(() => {
+        if (cancelled) return
+        const stopHistory = startHistory()
+        const stopAutosave = startAutosave()
+        stop = () => {
+          stopHistory()
+          stopAutosave()
+        }
+        setReady(true)
+      })
+    return () => {
+      cancelled = true
+      stop()
+    }
+  }, [])
+
+  // Nothing to show until the saved board is back (a moment), so nothing drawn meanwhile gets replaced.
+  if (!ready) return <main className="h-full w-full bg-white" />
 
   return (
     <main className="relative h-full w-full">
@@ -49,7 +78,10 @@ export default function App() {
       >
         <CircleHelp size={18} />
       </button>
+      <MainMenu />
       <ShortcutsDialog />
+      <ExportDialog />
+      <Toast />
     </main>
   )
 }

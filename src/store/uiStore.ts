@@ -15,6 +15,13 @@ type UiStore = {
   /** Whether the keyboard shortcuts sheet is open. */
   helpOpen: boolean
   setHelpOpen: (open: boolean) => void
+  /** Whether the export-image dialog is open. */
+  exportOpen: boolean
+  setExportOpen: (open: boolean) => void
+  /** A short message shown at the bottom of the screen for a few seconds (e.g. "Board saved"). */
+  toast: { id: number; message: string } | null
+  showToast: (message: string) => void
+  hideToast: () => void
 }
 
 export const useUiStore = create<UiStore>()((set) => ({
@@ -26,4 +33,9 @@ export const useUiStore = create<UiStore>()((set) => ({
   setTableCell: (cell) => set({ tableCell: cell }),
   helpOpen: false,
   setHelpOpen: (open) => set({ helpOpen: open }),
+  exportOpen: false,
+  setExportOpen: (open) => set({ exportOpen: open }),
+  toast: null,
+  showToast: (message) => set({ toast: { id: Date.now(), message } }),
+  hideToast: () => set({ toast: null }),
 }))

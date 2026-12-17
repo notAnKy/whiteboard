@@ -1,0 +1,131 @@
+import { createStore, delMany, get, getMany, keys, set } from 'idb-keyval'
+import { useCameraStore } from '../store/cameraStore'
+import { useElementsStore } from '../store/elementsStore'
+import { type BoardFile, useFilesStore } from '../store/filesStore'
+import { type CurrentStyle, useStyleStore } from '../store/styleStore'
+import { useUiStore } from '../store/uiStore'
+import { BOARD_TYPE, BOARD_VERSION, restoreElements, restoreFiles } from './boardFile'
+import { type Camera, clampZoom } from './camera'
+import { type BoardElement, DEFAULT_STYLE } from './elements'
+import { DEFAULT_FONT_SIZE } from './text'
+
+/**
+ * The board is saved in this browser's IndexedDB (a database every site gets), so it's still
+ * there after a reload. The board itself is one record; each picture is its own record, written
+ * once, so big images aren't written again every time something moves.
+ */
+const db = createStore('whiteboard', 'board')
+const BOARD_KEY = 'board'
+const FILE_PREFIX = 'file:'
+/** Wait this long after the last change before saving, so a drag isn't saved 60 times a second. */
+const SAVE_DELAY = 400
+
+type SavedBoard = {
+  type: typeof BOARD_TYPE
+  version: number
+  elements: BoardElement[]
+  camera: Camera
+  style: CurrentStyle
+}
+
+/** Pictures already in the database. */
+const savedFiles = new Set<string>()
+
+function usedFileIds(elements: BoardElement[]): string[] {
+  return [...new Set(elements.flatMap((el) => (el.type === 'image' ? [el.fileId] : [])))]
+}
+
+function restoreCamera(raw: unknown): Camera | null {
+  const c = raw as Partial<Camera> | null
+  if (!c || typeof c.x !== 'number' || typeof c.y !== 'number' || typeof c.zoom !== 'number') return null
+  if (![c.x, c.y, c.zoom].every(Number.isFinite)) return null
+  return { x: c.x, y: c.y, zoom: clampZoom(c.zoom) }
+}
+
+function restoreStyle(raw: unknown): CurrentStyle {
+  const s = (raw ?? {}) as Partial<CurrentStyle>
+  // Run the style through the element checks by restoring a stand-in element with it.
+  const [probe] = restoreElements([{ id: 'style', type: 'rectangle', x: 0, y: 0, width: 1, height: 1, ...s }])
+  const { strokeColor, fillColor, strokeWidth, strokeStyle, fillStyle, roughness, opacity } = probe ?? DEFAULT_STYLE
+  const fontSize = typeof s.fontSize === 'number' && s.fontSize > 0 ? s.fontSize : DEFAULT_FONT_SIZE
+  return { strokeColor, fillColor, strokeWidth, strokeStyle, fillStyle, roughness, opacity, fontSize }
+}
+
+/** Put back the board saved in this browser, if there is one. Pictures no longer used are cleared out. */
+export async function loadSavedBoard(): Promise<void> {
+  const saved = (await get(BOARD_KEY, db)) as Partial<SavedBoard> | undefined
+  if (!saved || saved.type !== BOARD_TYPE || !Array.isArray(saved.elements)) return
+
+  const elements = restoreElements(saved.elements)
+  const ids = usedFileIds(elements)
+  const files = restoreFiles(await getMany(ids.map((id) => FILE_PREFIX + id), db))
+  useFilesStore.getState().addFiles(Object.values(files))
+  for (const id of Object.keys(files)) savedFiles.add(id)
+
+  useElementsStore.setState({ elements, selectedIds: [], editingId: null, editingCell: null })
+  const camera = restoreCamera(saved.camera)
+  if (camera) useCameraStore.getState().setCamera(camera)
+  useStyleStore.setState({ style: restoreStyle(saved.style) })
+
+  // Pictures whose images were deleted aren't needed any more (undo history starts fresh on load).
+  const unused = (await keys(db)).filter((key) => String(key).startsWith(FILE_PREFIX) && !files[String(key).slice(FILE_PREFIX.length)])
+  if (unused.length > 0) await delMany(unused, db)
+}
+
+async function save() {
+  const { elements } = useElementsStore.getState()
+  const allFiles = useFilesStore.getState().files
+  // New pictures first, so the board never points at a picture that isn't saved.
+  for (const id of usedFileIds(elements)) {
+    const file: BoardFile | undefined = allFiles[id]
+    if (file && !savedFiles.has(id)) {
+      await set(FILE_PREFIX + id, file, db)
+      savedFiles.add(id)
+    }
+  }
+  const board: SavedBoard = {
+    type: BOARD_TYPE,
+    version: BOARD_VERSION,
+    elements,
+    camera: useCameraStore.getState().camera,
+    style: useStyleStore.getState().style,
+  }
+  await set(BOARD_KEY, board, db)
+}
+
+/**
+ * Save the board whenever it, the view or the current style changes (shortly after changes stop),
+ * and right away when the tab is hidden or closed. Returns a function that stops saving.
+ */
+export function startAutosave(): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let warned = false
+  const saveNow = () => {
+    clearTimeout(timer)
+    save().catch(() => {
+      // Say it once: e.g. the browser's storage is full or turned off (some private windows).
+      if (!warned) useUiStore.getState().showToast("Couldn't save in this browser. Use Save to file to keep your work.")
+      warned = true
+    })
+  }
+  const schedule = () => {
+    clearTimeout(timer)
+    timer = setTimeout(saveNow, SAVE_DELAY)
+  }
+  const unsubscribers = [
+    useElementsStore.subscribe((s, prev) => s.elements !== prev.elements && schedule()),
+    useCameraStore.subscribe((s, prev) => s.camera !== prev.camera && schedule()),
+    useStyleStore.subscribe((s, prev) => s.style !== prev.style && schedule()),
+  ]
+  const onHide = () => {
+    if (document.visibilityState === 'hidden') saveNow()
+  }
+  document.addEventListener('visibilitychange', onHide)
+  window.addEventListener('pagehide', saveNow)
+  return () => {
+    clearTimeout(timer)
+    for (const unsubscribe of unsubscribers) unsubscribe()
+    document.removeEventListener('visibilitychange', onHide)
+    window.removeEventListener('pagehide', saveNow)
+  }
+}

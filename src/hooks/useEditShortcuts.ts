@@ -3,6 +3,7 @@ import { pickTool } from '../lib/actions'
 import { cameraToFit } from '../lib/camera'
 import { duplicateSelection } from '../lib/clipboard'
 import { isTypingTarget } from '../lib/dom'
+import { openBoardPicker, saveBoardToFile } from '../lib/fileActions'
 import { type BoardElement, getElementBounds, isShape, unionBoxes } from '../lib/elements'
 import { useCameraStore } from '../store/cameraStore'
 import { useElementsStore } from '../store/elementsStore'
@@ -32,10 +33,18 @@ function zoomToElements(elements: BoardElement[], maxZoom: number) {
  * - Arrow keys: nudge the selection 1px (Shift: 10px)
  * - Enter: type into the selected shape or text (for a table, into the cell last clicked)
  * - Esc: drop the selection. ?: show all shortcuts
+ * - Ctrl + S: save to a file (even while typing). Ctrl + O: open a file. Ctrl + Shift + E: export an image
  */
 export function useEditShortcuts() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const ctrl = e.ctrlKey || e.metaKey
+      // Saving works from anywhere, so the browser's own "save page" never shows up.
+      if (ctrl && !e.shiftKey && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        void saveBoardToFile()
+        return
+      }
       if (isTypingTarget(e.target)) return
       const store = useElementsStore.getState()
       const hasSelection = store.selectedIds.length > 0
@@ -52,6 +61,12 @@ export function useEditShortcuts() {
           e.preventDefault() // stop the browser selecting the page's text
           pickTool('select')
           store.selectAll()
+        } else if (key === 'o') {
+          e.preventDefault()
+          void openBoardPicker()
+        } else if (key === 'e' && e.shiftKey) {
+          e.preventDefault()
+          useUiStore.getState().setExportOpen(true)
         } else if (key === 'd') {
           e.preventDefault() // stop the browser's bookmark dialog
           duplicateSelection()
@@ -88,6 +103,7 @@ export function useEditShortcuts() {
       } else if (e.key === 'Escape') {
         store.clearSelection()
         useUiStore.getState().setHelpOpen(false)
+        useUiStore.getState().setExportOpen(false)
       } else if (e.key === 'Enter' && store.selectedIds.length === 1) {
         const selected = store.elements.find((el) => el.id === store.selectedIds[0])
         if (selected && isShape(selected)) {

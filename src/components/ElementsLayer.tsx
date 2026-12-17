@@ -18,7 +18,7 @@ export function ElementsLayer({ zoom }: { zoom: number }) {
   const erasingIds = useUiStore((s) => s.erasingIds)
 
   return (
-    <Layer>
+    <Layer name="elements-layer">
       {elements.map((element) => (
         <ElementShape
           key={element.id}

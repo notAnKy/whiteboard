@@ -129,14 +129,26 @@ export function startHistory(): () => void {
     // After the tools have handled the release.
     setTimeout(commitHistory, 0)
   }
+  // A release outside the window never arrives here. Moving with no button pressed, or leaving the
+  // window, means the press is over, so steps don't stay on hold.
+  const onMove = (e: PointerEvent) => {
+    if (pointerDown && e.buttons === 0) onUp()
+  }
+  const onBlur = () => {
+    if (pointerDown) onUp()
+  }
   window.addEventListener('pointerdown', onDown, true)
   window.addEventListener('pointerup', onUp, true)
   window.addEventListener('pointercancel', onUp, true)
+  window.addEventListener('pointermove', onMove, true)
+  window.addEventListener('blur', onBlur)
   return () => {
     unsubscribe()
     clearTimeout(timer)
     window.removeEventListener('pointerdown', onDown, true)
     window.removeEventListener('pointerup', onUp, true)
     window.removeEventListener('pointercancel', onUp, true)
+    window.removeEventListener('pointermove', onMove, true)
+    window.removeEventListener('blur', onBlur)
   }
 }
