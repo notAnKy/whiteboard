@@ -34,6 +34,7 @@ const SECTIONS: { title: string; items: Shortcut[] }[] = [
       ['Ctrl + G', 'Group'],
       ['Ctrl + Shift + G', 'Ungroup'],
       ['Ctrl + click', 'Pick one element in a group'],
+      ['Ctrl + Shift + arrows', 'Align left / right / top / bottom'],
       ['Alt + drag', 'Drag a copy'],
       ['Delete', 'Delete'],
       ['Ctrl + A', 'Select everything'],
@@ -48,6 +49,7 @@ const SECTIONS: { title: string; items: Shortcut[] }[] = [
       ['Shift', 'Square, circle or straight angle'],
       ['Ctrl', "Arrow end that doesn't attach"],
       ['Shift + resize', 'Keep the shape (images: stretch)'],
+      ["Ctrl + '", 'Snap to grid on/off'],
     ],
   },
   {

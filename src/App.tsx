@@ -3,7 +3,7 @@ import { CircleHelp } from 'lucide-react'
 import { Canvas } from './components/Canvas'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { ExportDialog } from './components/ExportDialog'
-import { HistoryControls } from './components/HistoryControls'
+import { HistoryControls, SnapToggle } from './components/HistoryControls'
 import { MainMenu } from './components/MainMenu'
 import { ShortcutsDialog } from './components/ShortcutsDialog'
 import { TemplatesDialog } from './components/TemplatesDialog'
@@ -16,6 +16,7 @@ import { useDocumentTitle } from './hooks/useDocumentTitle'
 import { useEditShortcuts } from './hooks/useEditShortcuts'
 import { useToolShortcuts } from './hooks/useToolShortcuts'
 import { loadSavedBoard, startAutosave } from './lib/autosave'
+import { openLaunchedFiles } from './lib/fileActions'
 import { useElementsStore } from './store/elementsStore'
 import { startHistory } from './store/historyStore'
 import { useUiStore } from './store/uiStore'
@@ -43,6 +44,8 @@ export default function App() {
           stopAutosave()
         }
         setReady(true)
+        // A .board file the installed app was opened with goes on top of the saved board (asking first if needed).
+        openLaunchedFiles()
       })
     return () => {
       cancelled = true
@@ -79,6 +82,7 @@ export default function App() {
       <div className="absolute bottom-4 left-4 flex gap-2">
         <ZoomControls />
         <HistoryControls />
+        <SnapToggle />
       </div>
       <button
         type="button"

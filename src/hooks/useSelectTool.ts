@@ -13,6 +13,7 @@ import {
 } from '../lib/elements'
 import { localPoint } from '../lib/dom'
 import { hitTest as hitTestStage } from '../lib/hitTest'
+import { snapEnabled, snapValue } from '../lib/grid'
 import { expandToGroups } from '../lib/groups'
 import { cellAt } from '../lib/tables'
 import { useCameraStore } from '../store/cameraStore'
@@ -21,8 +22,11 @@ import { useToolStore } from '../store/toolStore'
 import { useUiStore } from '../store/uiStore'
 
 type Gesture =
-  /** Dragging the selected elements. `origins` is where each one started. */
-  | { kind: 'move'; pointerId: number; start: Point; origins: Map<string, Point>; moved: boolean }
+  /**
+   * Dragging the selected elements. `origins` is where each one started; `box` is the box around
+   * them all at the start (its corner is what lands on the grid when snapping).
+   */
+  | { kind: 'move'; pointerId: number; start: Point; origins: Map<string, Point>; box: Box | null; moved: boolean }
   /** Dragging a selection box. `keep` is what stays selected (Shift adds to the selection). */
   | { kind: 'marquee'; pointerId: number; start: Point; keep: string[] }
 
@@ -44,11 +48,11 @@ export function useSelectTool(stageRef: RefObject<Konva.Stage | null>) {
 
   const startMove = (e: PointerEvent<HTMLElement>, start: Point, ids: string[]) => {
     const origins = new Map<string, Point>()
-    for (const el of useElementsStore.getState().elements) {
-      if (ids.includes(el.id)) origins.set(el.id, { x: el.x, y: el.y })
-    }
+    const moving = useElementsStore.getState().elements.filter((el) => ids.includes(el.id))
+    for (const el of moving) origins.set(el.id, { x: el.x, y: el.y })
+    const box = unionBoxes(moving.map(getElementBounds))
     e.currentTarget.setPointerCapture(e.pointerId)
-    gestureRef.current = { kind: 'move', pointerId: e.pointerId, start, origins, moved: false }
+    gestureRef.current = { kind: 'move', pointerId: e.pointerId, start, origins, box, moved: false }
   }
 
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
@@ -114,8 +118,13 @@ export function useSelectTool(stageRef: RefObject<Konva.Stage | null>) {
     const store = useElementsStore.getState()
 
     if (gesture.kind === 'move') {
-      const dx = world.x - gesture.start.x
-      const dy = world.y - gesture.start.y
+      let dx = world.x - gesture.start.x
+      let dy = world.y - gesture.start.y
+      if (gesture.box && snapEnabled()) {
+        // The selection's top-left corner lands on the grid.
+        dx = snapValue(gesture.box.x + dx) - gesture.box.x
+        dy = snapValue(gesture.box.y + dy) - gesture.box.y
+      }
       if (!gesture.moved && (dx !== 0 || dy !== 0)) {
         // An arrow dragged without its shapes comes loose from them (a plain click leaves it attached).
         gesture.moved = true
@@ -138,6 +147,17 @@ export function useSelectTool(stageRef: RefObject<Konva.Stage | null>) {
     setMarquee(null)
   }
 
+  /** The drag was interrupted (e.g. a second finger started a pinch): put moved elements back. */
+  const cancel = (e: PointerEvent<HTMLElement>) => {
+    const gesture = gestureRef.current
+    if (gesture?.kind === 'move' && gesture.pointerId === e.pointerId && gesture.moved) {
+      const patches: Record<string, ElementPatch> = {}
+      for (const [id, origin] of gesture.origins) patches[id] = { x: origin.x, y: origin.y }
+      useElementsStore.getState().updateElements(patches)
+    }
+    finish(e)
+  }
+
   return {
     /** The selection box being dragged, in board coordinates, or null. */
     marquee,
@@ -145,6 +165,6 @@ export function useSelectTool(stageRef: RefObject<Konva.Stage | null>) {
     onPointerDown,
     onPointerMove,
     onPointerUp: finish,
-    onPointerCancel: finish,
+    onPointerCancel: cancel,
   }
 }

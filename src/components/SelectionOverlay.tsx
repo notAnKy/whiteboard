@@ -17,7 +17,10 @@ import {
   snapAngle,
   type TableElement,
 } from '../lib/elements'
+import { GRID_SIZE, snapEnabled, snapPoint, snapValue } from '../lib/grid'
 import { cellBox, MIN_COLUMN_WIDTH, rowMinHeight, scaleTable, tableLayout } from '../lib/tables'
+import { useCameraStore } from '../store/cameraStore'
+import { useSettingsStore } from '../store/settingsStore'
 import { measureText, MIN_FONT_SIZE, minHeightForLabel } from '../lib/text'
 import { ACCENT } from '../lib/theme'
 import { useElementsStore } from '../store/elementsStore'
@@ -63,11 +66,22 @@ function readTransform(node: Konva.Node, element: BoardElement): ElementPatch {
     return { x: center.x - size.width / 2, y: center.y - size.height / 2, ...size, fontSize, rotation }
   }
 
-  const width = Math.max(MIN_SIZE, element.width * scaleX)
+  let width = Math.max(MIN_SIZE, element.width * scaleX)
   let height = Math.max(MIN_SIZE, element.height * scaleY)
+  let x = center.x - width / 2
+  let y = center.y - height / 2
+  // Snapping to the grid: an upright shape's edges land exactly on grid lines.
+  if (snapEnabled() && Math.abs(rotation % 360) < 0.01) {
+    const left = snapValue(x)
+    const top = snapValue(y)
+    width = Math.max(GRID_SIZE, snapValue(x + width) - left)
+    height = Math.max(GRID_SIZE, snapValue(y + height) - top)
+    x = left
+    y = top
+  }
   // Never squash a shape smaller than its label.
   if (hasLabel(element)) height = Math.max(height, minHeightForLabel({ ...element, width, height }))
-  return { x: center.x - width / 2, y: center.y - height / 2, width, height, rotation }
+  return { x, y, width, height, rotation }
 }
 
 /** After a resize: read the real sizes, then take the stretch off the node (they're in the store now). */
@@ -192,6 +206,7 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
   const elements = useElementsStore((s) => s.elements)
   const selectedIds = useElementsStore((s) => s.selectedIds)
   const bindTargetId = useUiStore((s) => s.bindTargetId)
+  const snapping = useSettingsStore((s) => s.snapToGrid)
   const transformerRef = useRef<Konva.Transformer>(null)
   /** True while a resize/rotate drag is in progress. */
   const transformingRef = useRef(false)
@@ -269,9 +284,12 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
     }
     useUiStore.getState().setBindTarget(target?.id ?? null)
 
-    // Shift: snap a two-point line to 15° steps around its other end.
+    // Shift: snap a two-point line to 15° steps around its other end. Otherwise, the grid (when on).
     if (!target && e.evt.shiftKey && points.length === 2) {
       p = snapAngle(points[1 - index], p)
+      e.target.position(p)
+    } else if (!target && snapEnabled()) {
+      p = snapPoint(p)
       e.target.position(p)
     }
     points[index] = p
@@ -295,7 +313,8 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
         shiftBehavior={singleImage ? 'inverted' : 'default'}
         enabledAnchors={singleText ? CORNER_ANCHORS : ALL_ANCHORS}
         ignoreStroke
-        padding={4}
+        // Handles sit just outside the shape, or right on its edges while snapping (so the edges land on the grid).
+        padding={snapping ? 0 : 4}
         anchorSize={9}
         anchorCornerRadius={2}
         anchorStroke={ACCENT}
@@ -307,6 +326,13 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
         boundBoxFunc={(oldBox, newBox) =>
           Math.abs(newBox.width) < MIN_SIZE || Math.abs(newBox.height) < MIN_SIZE ? oldBox : newBox
         }
+        // When snapping, a dragged resize handle lands on the grid (positions here are on screen).
+        anchorDragBoundFunc={(_old, pos) => {
+          if (!snapEnabled()) return pos
+          const { camera } = useCameraStore.getState()
+          const snap = (screen: number, offset: number) => snapValue((screen - offset) / camera.zoom) * camera.zoom + offset
+          return { x: snap(pos.x, camera.x), y: snap(pos.y, camera.y) }
+        }}
         onTransform={onTransform}
         onTransformEnd={onTransformEnd}
       />

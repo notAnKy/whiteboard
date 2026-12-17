@@ -1,6 +1,24 @@
-import { BringToFront, ChevronDown, ChevronUp, Group, SendToBack, Ungroup } from 'lucide-react'
-import type { ReactNode } from 'react'
+import {
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignEndHorizontal,
+  AlignEndVertical,
+  AlignHorizontalDistributeCenter,
+  AlignStartHorizontal,
+  AlignStartVertical,
+  AlignVerticalDistributeCenter,
+  BringToFront,
+  ChevronDown,
+  Palette,
+  PanelLeftClose,
+  ChevronUp,
+  Group,
+  SendToBack,
+  Ungroup,
+} from 'lucide-react'
+import { type ReactNode, useState } from 'react'
 import type { FillStyle, Roughness, StrokeStyle } from '../lib/elements'
+import { alignSelection, canAlign, canDistribute, distributeSelection } from '../lib/align'
 import { canGroup, canUngroup, groupSelection, ungroupSelection } from '../lib/groups'
 import { applyStyle, type ElementKind, settingOf, settingsFor, type StyleKey, type StylePatch, toolKind } from '../lib/style'
 import { ArrowheadPicker } from './ArrowheadPicker'
@@ -156,6 +174,8 @@ export function StylePanel() {
   const editingId = useElementsStore((s) => s.editingId)
   const style = useStyleStore((s) => s.style)
   const reorderSelected = useElementsStore((s) => s.reorderSelected)
+  // Hidden to start with on phone-sized screens, where it would cover most of the board.
+  const [hidden, setHidden] = useState(() => window.innerWidth < 640)
 
   const ids = editingId ? [editingId] : selectedIds
   const targets = elements.filter((el) => ids.includes(el.id))
@@ -184,8 +204,33 @@ export function StylePanel() {
       : targets.some((el) => settingsFor([el.type]).has('fillStyle') && el.fillColor !== 'transparent'))
   const opacity = valueOf('opacity')
 
+  if (hidden) {
+    return (
+      <button
+        type="button"
+        title="Show the style panel"
+        aria-label="Show the style panel"
+        onMouseDown={keepFocus}
+        onClick={() => setHidden(false)}
+        className="absolute top-[4.5rem] left-4 flex h-10 w-10 items-center justify-center rounded-lg border border-neutral-200 bg-white text-neutral-700 shadow-sm hover:bg-neutral-100 max-sm:top-auto max-sm:bottom-16"
+      >
+        <Palette size={18} />
+      </button>
+    )
+  }
+
   return (
-    <div className="absolute top-4 left-4 flex max-h-[calc(100%-6rem)] w-[15.5rem] flex-col gap-3 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-3 shadow-sm">
+    <div className="absolute top-[4.5rem] left-4 flex max-h-[calc(100%-10rem)] w-[15.5rem] flex-col gap-3 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-3 shadow-sm max-sm:top-auto max-sm:bottom-16 max-sm:max-h-[50vh]">
+      <button
+        type="button"
+        title="Hide the style panel"
+        aria-label="Hide the style panel"
+        onMouseDown={keepFocus}
+        onClick={() => setHidden(true)}
+        className="absolute top-2 right-2 rounded-md p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
+      >
+        <PanelLeftClose size={15} />
+      </button>
       {settings.has('strokeColor') && (
         <Section title={textOnly ? 'Text color' : 'Stroke'}>
           <ColorRow colors={STROKE_COLORS} value={valueOf('strokeColor')} onPick={(c) => set({ strokeColor: c })} />
@@ -309,6 +354,39 @@ export function StylePanel() {
           <OptionButton title="Bring to front" active={false} onClick={() => reorderSelected('front')}>
             <BringToFront size={16} strokeWidth={1.75} />
           </OptionButton>
+        </Section>
+      )}
+
+      {targets.length > 1 && !editingId && canAlign() && (
+        <Section title="Align">
+          <OptionButton title="Align left (Ctrl + Shift + ←)" active={false} onClick={() => alignSelection('left')}>
+            <AlignStartVertical size={16} strokeWidth={1.75} />
+          </OptionButton>
+          <OptionButton title="Align centers left to right" active={false} onClick={() => alignSelection('centerX')}>
+            <AlignCenterVertical size={16} strokeWidth={1.75} />
+          </OptionButton>
+          <OptionButton title="Align right (Ctrl + Shift + →)" active={false} onClick={() => alignSelection('right')}>
+            <AlignEndVertical size={16} strokeWidth={1.75} />
+          </OptionButton>
+          <OptionButton title="Align top (Ctrl + Shift + ↑)" active={false} onClick={() => alignSelection('top')}>
+            <AlignStartHorizontal size={16} strokeWidth={1.75} />
+          </OptionButton>
+          <OptionButton title="Align middles top to bottom" active={false} onClick={() => alignSelection('middle')}>
+            <AlignCenterHorizontal size={16} strokeWidth={1.75} />
+          </OptionButton>
+          <OptionButton title="Align bottom (Ctrl + Shift + ↓)" active={false} onClick={() => alignSelection('bottom')}>
+            <AlignEndHorizontal size={16} strokeWidth={1.75} />
+          </OptionButton>
+          {canDistribute() && (
+            <>
+              <OptionButton title="Space evenly left to right" active={false} onClick={() => distributeSelection('x')}>
+                <AlignHorizontalDistributeCenter size={16} strokeWidth={1.75} />
+              </OptionButton>
+              <OptionButton title="Space evenly top to bottom" active={false} onClick={() => distributeSelection('y')}>
+                <AlignVerticalDistributeCenter size={16} strokeWidth={1.75} />
+              </OptionButton>
+            </>
+          )}
         </Section>
       )}
 

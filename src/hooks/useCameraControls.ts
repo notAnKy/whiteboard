@@ -1,5 +1,5 @@
 import { type PointerEvent, type RefObject, useEffect, useRef, useState } from 'react'
-import { viewportCenter, ZOOM_STEP } from '../lib/camera'
+import { clampZoom, type Point, viewportCenter, ZOOM_STEP } from '../lib/camera'
 import { isTypingTarget } from '../lib/dom'
 import { useCameraStore } from '../store/cameraStore'
 import { useToolStore } from '../store/toolStore'
@@ -14,8 +14,20 @@ const MAX_WHEEL_ZOOM_DELTA = 10
  * - Scroll wheel / two-finger swipe: pan (Shift + wheel pans sideways)
  * - Ctrl + wheel / trackpad pinch: zoom toward the mouse
  * - Space + drag, middle-mouse drag, or drag with the Hand tool: pan
+ * - Touch screens: two fingers pan and pinch-zoom (one finger uses the current tool)
  * - Ctrl + = / Ctrl + - / Ctrl + 0: zoom in, zoom out, back to 100%
  */
+
+/** A two-finger pinch: how far apart the fingers started, the zoom then, and the board point between them. */
+type Pinch = { startDistance: number; startZoom: number; anchor: Point }
+
+function distance(a: Point, b: Point) {
+  return Math.hypot(a.x - b.x, a.y - b.y)
+}
+
+function middle(a: Point, b: Point): Point {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+}
 export function useCameraControls(target: RefObject<HTMLElement | null>) {
   const handTool = useToolStore((s) => s.tool === 'hand')
   const [spaceHeld, setSpaceHeld] = useState(false)
@@ -23,6 +35,13 @@ export function useCameraControls(target: RefObject<HTMLElement | null>) {
   // Refs are read inside event handlers, where state could be out of date.
   const spaceHeldRef = useRef(false)
   const panRef = useRef<{ pointerId: number; x: number; y: number } | null>(null)
+  /** Fingers on the screen, by pointer id, in the board div's pixels. */
+  const touchesRef = useRef(new Map<number, Point>())
+  const pinchRef = useRef<Pinch | null>(null)
+  /** After a pinch, touches are ignored until every finger is lifted, so the last one doesn't start drawing. */
+  const touchBlockedRef = useRef(false)
+  /** True while we send the tools a cancel for the first finger (so we don't handle it ourselves). */
+  const cancellingRef = useRef(false)
 
   // Keyboard: Space to pan, Ctrl +/-/0 to zoom.
   useEffect(() => {
@@ -100,9 +119,71 @@ export function useCameraControls(target: RefObject<HTMLElement | null>) {
     return () => el.removeEventListener('wheel', onWheel)
   }, [target])
 
+  const toLocal = (e: PointerEvent<HTMLElement>): Point => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top }
+  }
+
+  /** Two fingers: zoom by how far apart they are, and keep the board point between them under them. */
+  const updatePinch = () => {
+    const pinch = pinchRef.current
+    const [a, b] = [...touchesRef.current.values()]
+    if (!pinch || !a || !b) return
+    const zoom = clampZoom((pinch.startZoom * distance(a, b)) / Math.max(1, pinch.startDistance))
+    const center = middle(a, b)
+    useCameraStore.getState().setCamera({ zoom, x: center.x - pinch.anchor.x * zoom, y: center.y - pinch.anchor.y * zoom })
+  }
+
+  /** Handles touch input for pinching. Returns true when the event is used up (the tools shouldn't see it). */
+  const handleTouch = (e: PointerEvent<HTMLElement>, phase: 'down' | 'move' | 'up'): boolean => {
+    if (e.pointerType !== 'touch' || cancellingRef.current) return false
+    const touches = touchesRef.current
+    if (phase === 'up') {
+      touches.delete(e.pointerId)
+      const blocked = touchBlockedRef.current
+      if (touches.size < 2) pinchRef.current = null
+      if (touches.size === 0) touchBlockedRef.current = false
+      return blocked
+    }
+    if (phase === 'move') {
+      if (!touches.has(e.pointerId)) return touchBlockedRef.current
+      touches.set(e.pointerId, toLocal(e))
+      if (pinchRef.current) updatePinch()
+      return touchBlockedRef.current
+    }
+
+    touches.set(e.pointerId, toLocal(e))
+    if (touchBlockedRef.current) return true
+    if (touches.size < 2) return false
+
+    // A second finger: whatever the first one started (drawing, moving...) is called off, and a pinch begins.
+    const [firstId] = touches.keys()
+    cancellingRef.current = true
+    e.currentTarget.dispatchEvent(new window.PointerEvent('pointercancel', { pointerId: firstId, pointerType: 'touch', bubbles: true }))
+    cancellingRef.current = false
+    panRef.current = null
+    setIsPanning(false)
+
+    const [a, b] = [...touches.values()]
+    const { camera } = useCameraStore.getState()
+    const center = middle(a, b)
+    pinchRef.current = {
+      startDistance: distance(a, b),
+      startZoom: camera.zoom,
+      anchor: { x: (center.x - camera.x) / camera.zoom, y: (center.y - camera.y) / camera.zoom },
+    }
+    touchBlockedRef.current = true
+    e.currentTarget.setPointerCapture(e.pointerId)
+    return true
+  }
+
   // Dragging to pan. These run in the capture phase, before the drawing tools' handlers,
   // so a pan drag is never also seen as drawing.
   const onPointerDownCapture = (e: PointerEvent<HTMLElement>) => {
+    if (handleTouch(e, 'down')) {
+      e.stopPropagation()
+      return
+    }
     const leftPan = spaceHeldRef.current || useToolStore.getState().tool === 'hand'
     const wantsPan = e.button === 1 || (e.button === 0 && leftPan)
     if (!wantsPan) return
@@ -114,6 +195,10 @@ export function useCameraControls(target: RefObject<HTMLElement | null>) {
   }
 
   const onPointerMove = (e: PointerEvent<HTMLElement>) => {
+    if (handleTouch(e, 'move')) {
+      e.stopPropagation()
+      return
+    }
     const pan = panRef.current
     if (!pan || pan.pointerId !== e.pointerId) return
     useCameraStore.getState().panBy(e.clientX - pan.x, e.clientY - pan.y)
@@ -122,6 +207,10 @@ export function useCameraControls(target: RefObject<HTMLElement | null>) {
   }
 
   const endPan = (e: PointerEvent<HTMLElement>) => {
+    if (handleTouch(e, 'up')) {
+      e.stopPropagation()
+      return
+    }
     if (panRef.current?.pointerId !== e.pointerId) return
     panRef.current = null
     setIsPanning(false)

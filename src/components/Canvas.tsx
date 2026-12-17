@@ -108,6 +108,8 @@ export function Canvas() {
         {...pointerHandlers}
         {...imageInput.handlers}
         onDoubleClick={onDoubleClick}
+        // No browser menu on right-click or a long press on touch screens.
+        onContextMenu={(e) => e.preventDefault()}
       >
         <GridBackground camera={camera} />
         <Stage

@@ -170,6 +170,19 @@ export async function openBoardPicker() {
   input.click()
 }
 
+/**
+ * When the installed app is started by opening a .board file (double-click on the computer),
+ * open that file. Only Chrome and Edge do this; elsewhere nothing happens.
+ */
+export function openLaunchedFiles() {
+  type LaunchParams = { files: FileHandle[] }
+  const launchQueue = (window as Window & { launchQueue?: { setConsumer: (fn: (p: LaunchParams) => void) => void } }).launchQueue
+  launchQueue?.setConsumer(async ({ files }) => {
+    const [handle] = files
+    if (handle) await openBoardFile(await handle.getFile(), handle)
+  })
+}
+
 export function isBoardFile(file: File | null): file is File {
   return !!file && file.name.toLowerCase().endsWith(BOARD_EXTENSION)
 }

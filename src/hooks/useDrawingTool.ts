@@ -3,6 +3,7 @@ import { type PointerEvent, useRef } from 'react'
 import { findBindTarget } from '../lib/arrows'
 import { type Point, screenToWorld } from '../lib/camera'
 import { localPoint } from '../lib/dom'
+import { snapPoint } from '../lib/grid'
 import {
   type BoardElement,
   boxFromDrag,
@@ -48,6 +49,12 @@ type Drawing = {
 
 function pointerToWorld(e: PointerEvent<HTMLElement>): Point {
   return screenToWorld(useCameraStore.getState().camera, localPoint(e))
+}
+
+/** Where the pointer is on the board, on the nearest grid point when snapping (but never for the pen). */
+function drawPoint(e: PointerEvent<HTMLElement>, tool: DrawingTool): Point {
+  const p = pointerToWorld(e)
+  return tool === 'pen' ? p : snapPoint(p)
 }
 
 function makeElement(
@@ -107,7 +114,7 @@ export function useDrawingTool() {
     const { tool } = useToolStore.getState()
     if (!isDrawingTool(tool)) return
 
-    const start = pointerToWorld(e)
+    const start = drawPoint(e, tool)
     const store = useElementsStore.getState()
     const startBind =
       tool === 'arrow' && !e.ctrlKey
@@ -153,7 +160,7 @@ export function useDrawingTool() {
   const onPointerMove = (e: PointerEvent<HTMLElement>) => {
     const drawing = drawingRef.current
     if (!drawing || drawing.pointerId !== e.pointerId) return
-    const point = pointerToWorld(e)
+    const point = drawPoint(e, drawing.tool)
     drawing.current = point
     const store = useElementsStore.getState()
 
@@ -188,6 +195,18 @@ export function useDrawingTool() {
     } else {
       store.updateElement(drawing.id, boxFromDrag(drawing.start, point, e.shiftKey))
     }
+  }
+
+  /**
+   * The drawing was interrupted (a second finger started a pinch, or the browser took over the
+   * touch): take away what was being drawn.
+   */
+  const abort = (e: PointerEvent<HTMLElement>) => {
+    const drawing = drawingRef.current
+    if (!drawing || drawing.pointerId !== e.pointerId) return
+    drawingRef.current = null
+    useUiStore.getState().setBindTarget(null)
+    useElementsStore.getState().removeElement(drawing.id)
   }
 
   const finish = (e: PointerEvent<HTMLElement>) => {
@@ -257,6 +276,6 @@ export function useDrawingTool() {
     onPointerDown,
     onPointerMove,
     onPointerUp: finish,
-    onPointerCancel: finish,
+    onPointerCancel: abort,
   }
 }

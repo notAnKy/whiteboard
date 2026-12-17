@@ -60,7 +60,8 @@ export function Toolbar() {
   const toggleLocked = useToolStore((s) => s.toggleLocked)
 
   return (
-    <div className="absolute top-4 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-lg border border-neutral-200 bg-white p-1 shadow-sm">
+    // On narrow screens the buttons wrap onto more rows (scrolling would cut off the drop-down menus).
+    <div className="absolute top-4 left-1/2 flex w-max max-w-[calc(100vw-6rem)] -translate-x-1/2 flex-wrap max-sm:left-4 max-sm:max-w-[calc(100vw-5.5rem)] max-sm:translate-x-0 items-center justify-center gap-1 rounded-lg border border-neutral-200 bg-white p-1 shadow-sm">
       <button
         type="button"
         className={`${buttonBase} ${locked ? active : idle}`}

@@ -3,13 +3,24 @@ import { pickTool } from '../lib/actions'
 import { cameraToFit } from '../lib/camera'
 import { duplicateSelection } from '../lib/clipboard'
 import { isTypingTarget } from '../lib/dom'
+import { GRID_SIZE, snapEnabled } from '../lib/grid'
+import { type Alignment, alignSelection } from '../lib/align'
 import { openBoardPicker, saveBoard, saveBoardAs } from '../lib/fileActions'
 import { groupSelection, ungroupSelection } from '../lib/groups'
 import { type BoardElement, getElementBounds, isShape, unionBoxes } from '../lib/elements'
 import { useCameraStore } from '../store/cameraStore'
 import { useElementsStore } from '../store/elementsStore'
+import { useSettingsStore } from '../store/settingsStore'
 import { redo, undo } from '../store/historyStore'
 import { useUiStore } from '../store/uiStore'
+
+/** Ctrl + Shift + arrow key: line up the selection on that side. */
+const ALIGN_KEYS: Record<string, Alignment> = {
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  ArrowUp: 'top',
+  ArrowDown: 'bottom',
+}
 
 const ARROWS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
@@ -30,9 +41,11 @@ function zoomToElements(elements: BoardElement[], maxZoom: number) {
  * - Delete / Backspace: delete the selection
  * - Ctrl + A: select everything. Ctrl + D: duplicate the selection
  * - Ctrl + G: group the selection. Ctrl + Shift + G: ungroup
+ * - Ctrl + Shift + arrow key: align the selection left, right, top or bottom
+ * - Ctrl + ': snap to the grid on/off
  * - Ctrl + ] / Ctrl + [: bring forward / send backward (with Shift: to the front / back)
  * - Shift + 1: zoom to fit everything. Shift + 2: zoom to the selection
- * - Arrow keys: nudge the selection 1px (Shift: 10px)
+ * - Arrow keys: nudge the selection 1px (Shift: 10px; one grid step when snapping to the grid)
  * - Enter: type into the selected shape or text (for a table, into the cell last clicked)
  * - Esc: drop the selection. ?: show all shortcuts
  * - Ctrl + S: save into the board's file (even while typing). Ctrl + Shift + S: save as a new file
@@ -72,6 +85,12 @@ export function useEditShortcuts() {
         } else if (key === 'e' && e.shiftKey) {
           e.preventDefault()
           useUiStore.getState().setExportOpen(true)
+        } else if (e.shiftKey && e.key in ALIGN_KEYS) {
+          e.preventDefault()
+          alignSelection(ALIGN_KEYS[e.key])
+        } else if (e.key === "'") {
+          e.preventDefault()
+          useSettingsStore.getState().toggleSnapToGrid()
         } else if (key === 'g') {
           e.preventDefault()
           if (e.shiftKey) ungroupSelection()
@@ -126,7 +145,7 @@ export function useEditShortcuts() {
         }
       } else if (e.key in ARROWS && hasSelection) {
         e.preventDefault()
-        const step = e.shiftKey ? 10 : 1
+        const step = snapEnabled() ? GRID_SIZE : e.shiftKey ? 10 : 1
         const [dx, dy] = ARROWS[e.key]
         store.moveSelected(dx * step, dy * step)
       }
