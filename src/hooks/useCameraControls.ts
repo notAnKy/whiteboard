@@ -1,12 +1,8 @@
 import { type PointerEvent, type RefObject, useEffect, useRef, useState } from 'react'
 import { viewportCenter, ZOOM_STEP } from '../lib/camera'
+import { isTypingTarget } from '../lib/dom'
 import { useCameraStore } from '../store/cameraStore'
-
-/** True when the user is typing in a text field, so keys like Space should be left alone. */
-function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
-}
+import { useToolStore } from '../store/toolStore'
 
 /** How much one wheel "tick" zooms. Smaller is gentler. */
 const WHEEL_ZOOM_SPEED = 0.01
@@ -17,10 +13,11 @@ const MAX_WHEEL_ZOOM_DELTA = 10
  * Moving around the board:
  * - Scroll wheel / two-finger swipe: pan (Shift + wheel pans sideways)
  * - Ctrl + wheel / trackpad pinch: zoom toward the mouse
- * - Space + drag, or middle-mouse drag: pan
+ * - Space + drag, middle-mouse drag, or drag with the Hand tool: pan
  * - Ctrl + = / Ctrl + - / Ctrl + 0: zoom in, zoom out, back to 100%
  */
 export function useCameraControls(target: RefObject<HTMLElement | null>) {
+  const handTool = useToolStore((s) => s.tool === 'hand')
   const [spaceHeld, setSpaceHeld] = useState(false)
   const [isPanning, setIsPanning] = useState(false)
   // Refs are read inside event handlers, where state could be out of date.
@@ -103,9 +100,11 @@ export function useCameraControls(target: RefObject<HTMLElement | null>) {
     return () => el.removeEventListener('wheel', onWheel)
   }, [target])
 
-  // Dragging to pan. Runs in the capture phase so the drawing tools never see a pan drag.
+  // Dragging to pan. These run in the capture phase, before the drawing tools' handlers,
+  // so a pan drag is never also seen as drawing.
   const onPointerDownCapture = (e: PointerEvent<HTMLElement>) => {
-    const wantsPan = e.button === 1 || (e.button === 0 && spaceHeldRef.current)
+    const leftPan = spaceHeldRef.current || useToolStore.getState().tool === 'hand'
+    const wantsPan = e.button === 1 || (e.button === 0 && leftPan)
     if (!wantsPan) return
     e.preventDefault() // stops Windows' middle-click auto-scroll
     e.stopPropagation()
@@ -128,16 +127,17 @@ export function useCameraControls(target: RefObject<HTMLElement | null>) {
     setIsPanning(false)
   }
 
-  const cursor = isPanning ? 'grabbing' : spaceHeld ? 'grab' : 'default'
+  /** The cursor to show for panning, or null to let the current tool decide. */
+  const cursor = isPanning ? 'grabbing' : spaceHeld || handTool ? 'grab' : null
 
   return {
     cursor,
+    isPanning,
     handlers: {
       onPointerDownCapture,
-      onPointerMove,
-      onPointerUp: endPan,
-      onPointerCancel: endPan,
-      onLostPointerCapture: endPan,
+      onPointerMoveCapture: onPointerMove,
+      onPointerUpCapture: endPan,
+      onPointerCancelCapture: endPan,
     },
   }
 }

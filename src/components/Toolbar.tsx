@@ -1,0 +1,68 @@
+import { Circle, Diamond, Hand, Lock, LockOpen, type LucideIcon, MousePointer2, Slash, Square } from 'lucide-react'
+import type { Tool } from '../lib/tools'
+import { useToolStore } from '../store/toolStore'
+
+type ToolButton = {
+  tool: Tool
+  label: string
+  /** Shortcut shown in the tooltip. */
+  keys: string
+  /** Small number shown in the corner of the button, if the tool has one. */
+  number?: number
+  Icon: LucideIcon
+}
+
+const TOOL_BUTTONS: ToolButton[] = [
+  { tool: 'hand', label: 'Hand (move the board)', keys: 'H', Icon: Hand },
+  { tool: 'select', label: 'Select', keys: 'V or 1', number: 1, Icon: MousePointer2 },
+  { tool: 'rectangle', label: 'Rectangle', keys: 'R or 2', number: 2, Icon: Square },
+  { tool: 'diamond', label: 'Diamond', keys: 'D or 3', number: 3, Icon: Diamond },
+  { tool: 'ellipse', label: 'Ellipse', keys: 'O or 4', number: 4, Icon: Circle },
+  { tool: 'line', label: 'Line', keys: 'L or 5', number: 5, Icon: Slash },
+]
+
+const buttonBase = 'relative flex h-9 w-9 items-center justify-center rounded-md transition-colors'
+const idle = 'text-neutral-700 hover:bg-neutral-100'
+const active = 'bg-indigo-100 text-indigo-700'
+
+/** The tool picker at the top of the screen. */
+export function Toolbar() {
+  const tool = useToolStore((s) => s.tool)
+  const locked = useToolStore((s) => s.locked)
+  const setTool = useToolStore((s) => s.setTool)
+  const toggleLocked = useToolStore((s) => s.toggleLocked)
+
+  return (
+    <div className="absolute top-4 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-lg border border-neutral-200 bg-white p-1 shadow-sm">
+      <button
+        type="button"
+        className={`${buttonBase} ${locked ? active : idle}`}
+        title={`${locked ? 'Unlock' : 'Lock'} tool: keep drawing without going back to Select (Q)`}
+        aria-label="Keep selected tool active after drawing"
+        aria-pressed={locked}
+        onClick={toggleLocked}
+      >
+        {locked ? <Lock size={16} /> : <LockOpen size={16} />}
+      </button>
+
+      <div className="mx-1 h-6 w-px bg-neutral-200" />
+
+      {TOOL_BUTTONS.map(({ tool: t, label, keys, number, Icon }) => (
+        <button
+          key={t}
+          type="button"
+          className={`${buttonBase} ${tool === t ? active : idle}`}
+          title={`${label} (${keys})`}
+          aria-label={label}
+          aria-pressed={tool === t}
+          onClick={() => setTool(t)}
+        >
+          <Icon size={18} strokeWidth={1.75} />
+          {number !== undefined && (
+            <span className="absolute right-0.5 bottom-0 text-[9px] leading-none text-neutral-400">{number}</span>
+          )}
+        </button>
+      ))}
+    </div>
+  )
+}

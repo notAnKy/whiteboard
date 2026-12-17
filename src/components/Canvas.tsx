@@ -1,8 +1,13 @@
 import { useRef } from 'react'
 import { Layer, Stage } from 'react-konva'
 import { useCameraControls } from '../hooks/useCameraControls'
+import { useDrawingTool } from '../hooks/useDrawingTool'
 import { useWindowSize } from '../hooks/useWindowSize'
+import { isDrawingTool } from '../lib/tools'
 import { useCameraStore } from '../store/cameraStore'
+import { useElementsStore } from '../store/elementsStore'
+import { useToolStore } from '../store/toolStore'
+import { ElementShape } from './ElementShape'
 import { GridBackground } from './GridBackground'
 
 /**
@@ -13,11 +18,22 @@ import { GridBackground } from './GridBackground'
 export function Canvas() {
   const { width, height } = useWindowSize()
   const camera = useCameraStore((s) => s.camera)
+  const elements = useElementsStore((s) => s.elements)
+  const tool = useToolStore((s) => s.tool)
   const containerRef = useRef<HTMLDivElement>(null)
-  const { cursor, handlers } = useCameraControls(containerRef)
+  const cameraControls = useCameraControls(containerRef)
+  const drawingHandlers = useDrawingTool()
+
+  const cursor = cameraControls.cursor ?? (isDrawingTool(tool) ? 'crosshair' : 'default')
 
   return (
-    <div ref={containerRef} className="absolute inset-0 overflow-hidden bg-white" style={{ cursor }} {...handlers}>
+    <div
+      ref={containerRef}
+      className="absolute inset-0 overflow-hidden bg-white"
+      style={{ cursor }}
+      {...cameraControls.handlers}
+      {...drawingHandlers}
+    >
       <GridBackground camera={camera} />
       <Stage
         className="relative"
@@ -28,7 +44,12 @@ export function Canvas() {
         scaleX={camera.zoom}
         scaleY={camera.zoom}
       >
-        <Layer />
+        {/* listening={false}: shapes don't need mouse events yet. Selecting them comes in Phase 4. */}
+        <Layer listening={false}>
+          {elements.map((element) => (
+            <ElementShape key={element.id} element={element} />
+          ))}
+        </Layer>
       </Stage>
     </div>
   )
