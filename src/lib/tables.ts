@@ -1,5 +1,5 @@
 import type { Point } from './camera'
-import type { Box, TableElement } from './elements'
+import type { Box, ElementStyle, TableElement } from './elements'
 import { measureText } from './text'
 
 /** Space between a cell's lines and its text, in board pixels. */
@@ -11,8 +11,8 @@ export const MIN_COLUMN_WIDTH = 24
 /** Rows and columns in a new table. */
 export const NEW_TABLE_ROWS = 3
 export const NEW_TABLE_COLUMNS = 3
-/** Background of the header row. */
-export const HEADER_FILL = '#f4f4f5'
+/** Shading over the header row: a light tint that works on any background color. */
+export const HEADER_FILL = 'rgba(0, 0, 0, 0.06)'
 
 /** A cell's position: row and column, counted from 0. */
 export type Cell = { row: number; col: number }
@@ -60,7 +60,7 @@ export function evenSizes(total: number, count: number, min = 0): number[] {
 }
 
 /** A new, empty table with its top-left corner at (x, y). Row heights start at the smallest that fits a line. */
-export function makeTable(id: string, x: number, y: number, style: Pick<TableElement, 'strokeColor' | 'strokeWidth'>): TableElement {
+export function makeTable(id: string, x: number, y: number, style: ElementStyle & { seed: number }): TableElement {
   const table: TableElement = {
     id,
     type: 'table',
@@ -75,7 +75,8 @@ export function makeTable(id: string, x: number, y: number, style: Pick<TableEle
     fontSize: TABLE_FONT_SIZE,
     headerRow: true,
     ...style,
-    fillColor: '#ffffff',
+    // Tables get a white background unless a background color is picked, so their text stays readable.
+    fillColor: style.fillColor === 'transparent' ? '#ffffff' : style.fillColor,
   }
   return { ...table, ...tableLayout(table) }
 }

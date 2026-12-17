@@ -1,4 +1,5 @@
 import { Canvas } from './components/Canvas'
+import { StylePanel } from './components/StylePanel'
 import { Toolbar } from './components/Toolbar'
 import { ZoomControls } from './components/ZoomControls'
 import { useEditShortcuts } from './hooks/useEditShortcuts'
@@ -25,6 +26,7 @@ export default function App() {
       )}
 
       <Toolbar />
+      <StylePanel />
       <ZoomControls />
     </main>
   )

@@ -2,9 +2,10 @@ import { nanoid } from 'nanoid'
 import { useElementsStore } from '../store/elementsStore'
 import { useToolStore } from '../store/toolStore'
 import type { Point } from './camera'
-import { type BoardElement, DEFAULT_STYLE, hasLabel, isShape, pointInElementBox } from './elements'
+import { currentFontSize, newElementStyle } from '../store/styleStore'
+import { type BoardElement, hasLabel, isShape, pointInElementBox } from './elements'
 import { cellAt } from './tables'
-import { DEFAULT_FONT_SIZE, measureText } from './text'
+import { measureText } from './text'
 import { isDrawingTool, type Tool } from './tools'
 
 /** Pick a tool from the toolbar or keyboard. Picking a tool that makes things drops the current selection. */
@@ -16,7 +17,7 @@ export function pickTool(tool: Tool) {
 /** Make an empty text element with its first line centered on `point`, and start typing into it. */
 export function createTextAt(point: Point) {
   const id = nanoid()
-  const fontSize = DEFAULT_FONT_SIZE
+  const fontSize = currentFontSize()
   const size = measureText('', fontSize)
   const store = useElementsStore.getState()
   store.addElement({
@@ -28,7 +29,7 @@ export function createTextAt(point: Point) {
     rotation: 0,
     text: '',
     fontSize,
-    ...DEFAULT_STYLE,
+    ...newElementStyle(),
   })
   store.startEditing(id)
 }

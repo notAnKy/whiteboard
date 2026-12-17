@@ -5,6 +5,12 @@ export type ShapeType = 'rectangle' | 'diamond' | 'ellipse' | 'sticky' | 'text'
 /** Shapes that show their text as a label inside them (everything boxy except plain text). */
 export type LabelShapeType = Exclude<ShapeType, 'text'>
 
+export type StrokeStyle = 'solid' | 'dashed' | 'dotted'
+/** How a sketchy shape's background is filled: lines, crossed lines, or solid color. */
+export type FillStyle = 'hachure' | 'cross-hatch' | 'solid'
+/** 0: clean lines. 1: hand-drawn. 2: very hand-drawn. */
+export type Roughness = 0 | 1 | 2
+
 type BaseElement = {
   id: string
   /** Position on the board (not on screen). */
@@ -14,7 +20,20 @@ type BaseElement = {
   /** 'transparent' means no fill. */
   fillColor: string
   strokeWidth: number
+  strokeStyle: StrokeStyle
+  fillStyle: FillStyle
+  roughness: Roughness
+  /** 0 (invisible) to 1 (solid). */
+  opacity: number
+  /** Fixes the random wobble of a hand-drawn element, so it looks the same every time it's drawn. */
+  seed: number
 }
+
+/** The look of an element, as set in the style panel. */
+export type ElementStyle = Pick<
+  BaseElement,
+  'strokeColor' | 'fillColor' | 'strokeWidth' | 'strokeStyle' | 'fillStyle' | 'roughness' | 'opacity'
+>
 
 /**
  * A box-shaped element. (x, y) is the top-left corner of its box before rotation.
@@ -114,11 +133,20 @@ export type ElementPatch =
   | Partial<Omit<ArrowElement, 'id' | 'type'>>
   | Partial<Omit<FreedrawElement, 'id' | 'type'>>
 
-export const DEFAULT_STYLE = {
+export const DEFAULT_STYLE: ElementStyle = {
   strokeColor: '#1e1e1e',
   fillColor: 'transparent',
   strokeWidth: 2,
-} as const
+  strokeStyle: 'solid',
+  fillStyle: 'hachure',
+  roughness: 0,
+  opacity: 1,
+}
+
+/** A random seed for a new element's hand-drawn wobble. */
+export function randomSeed(): number {
+  return Math.floor(Math.random() * 2 ** 31)
+}
 
 /** Sticky notes: default paper color, and their size when placed with a click. */
 export const STICKY_COLOR = '#fff2a8'

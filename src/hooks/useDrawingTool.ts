@@ -6,7 +6,6 @@ import { localPoint } from '../lib/dom'
 import {
   type BoardElement,
   boxFromDrag,
-  DEFAULT_STYLE,
   isShape,
   linePatchFromPoints,
   snapAngle,
@@ -21,10 +20,10 @@ import {
   NEW_TABLE_ROWS,
   tableLayout,
 } from '../lib/tables'
-import { DEFAULT_FONT_SIZE } from '../lib/text'
 import { type DrawingTool, isDrawingTool } from '../lib/tools'
 import { useCameraStore } from '../store/cameraStore'
 import { useElementsStore } from '../store/elementsStore'
+import { currentFontSize, newElementStyle } from '../store/styleStore'
 import { useToolStore } from '../store/toolStore'
 import { useUiStore } from '../store/uiStore'
 
@@ -58,9 +57,10 @@ function makeElement(
   pressures: number[] | null,
 ): BoardElement {
   const { x, y } = start
-  if (tool === 'pen') return { id, type: 'freedraw', x, y, points: [0, 0], pressures, ...DEFAULT_STYLE }
-  if (tool === 'line') return { id, type: 'line', x, y, points: [0, 0, 0, 0], ...DEFAULT_STYLE }
-  if (tool === 'table') return makeTable(id, x, y, DEFAULT_STYLE)
+  const style = newElementStyle()
+  if (tool === 'pen') return { id, type: 'freedraw', x, y, points: [0, 0], pressures, ...style }
+  if (tool === 'line') return { id, type: 'line', x, y, points: [0, 0, 0, 0], ...style }
+  if (tool === 'table') return makeTable(id, x, y, style)
   if (tool === 'arrow') {
     return {
       id,
@@ -72,7 +72,7 @@ function makeElement(
       end: null,
       startHead: false,
       endHead: true,
-      ...DEFAULT_STYLE,
+      ...style,
     }
   }
   return {
@@ -84,8 +84,8 @@ function makeElement(
     height: 0,
     rotation: 0,
     text: '',
-    fontSize: DEFAULT_FONT_SIZE,
-    ...DEFAULT_STYLE,
+    fontSize: currentFontSize(),
+    ...style,
     ...(tool === 'sticky' && { fillColor: STICKY_COLOR }),
   }
 }
@@ -217,7 +217,7 @@ export function useDrawingTool() {
     }
     if (tooSmall && drawing.tool === 'table') {
       // A click places a standard-size table centered where you clicked.
-      const { columns, rows, cells, width, height } = makeTable(drawing.id, 0, 0, DEFAULT_STYLE)
+      const { columns, rows, cells, width, height } = makeTable(drawing.id, 0, 0, newElementStyle())
       updateElement(drawing.id, {
         columns,
         rows,

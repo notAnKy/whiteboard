@@ -4,7 +4,8 @@ import { useElementsStore } from '../store/elementsStore'
 import { type BoardFile, useFilesStore } from '../store/filesStore'
 import { useToolStore } from '../store/toolStore'
 import { type Point, screenToWorld, viewportCenter } from './camera'
-import { DEFAULT_STYLE, type ImageElement } from './elements'
+import { newElementStyle } from '../store/styleStore'
+import type { ImageElement } from './elements'
 
 /** Pictures bigger than this on either side (in pixels) are scaled down when added, to keep the board light. */
 const MAX_IMAGE_SIDE = 2400
@@ -96,7 +97,7 @@ export async function insertImages(files: File[], screenPoint: Point = viewportC
       width,
       height,
       rotation: 0,
-      ...DEFAULT_STYLE,
+      ...newElementStyle(),
     }
     x += width + gap
     return element

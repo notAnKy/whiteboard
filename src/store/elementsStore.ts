@@ -27,6 +27,8 @@ type ElementsStore = {
   deleteSelected: () => void
   /** Move the selected elements by (dx, dy) board pixels. */
   moveSelected: (dx: number, dy: number) => void
+  /** Change where the selected elements sit in the stack: on top of everything, at the bottom, or one step. */
+  reorderSelected: (to: 'front' | 'back' | 'forward' | 'backward') => void
 
   /**
    * Arrows among `ids` let go of shapes that aren't among `ids`. Called before moving or resizing
@@ -121,6 +123,26 @@ export const useElementsStore = create<ElementsStore>()((set) => ({
         if (s.selectedIds.includes(el.id)) patches[el.id] = { x: el.x + dx, y: el.y + dy }
       }
       return withArrows(applyPatches(elements, patches))
+    }),
+
+  reorderSelected: (to) =>
+    set((s) => {
+      const selected = new Set(s.selectedIds)
+      const isSelected = (el: BoardElement) => selected.has(el.id)
+      if (to === 'front') return { elements: [...s.elements.filter((el) => !isSelected(el)), ...s.elements.filter(isSelected)] }
+      if (to === 'back') return { elements: [...s.elements.filter(isSelected), ...s.elements.filter((el) => !isSelected(el))] }
+      // One step: each selected element swaps places with the unselected neighbor above (or below) it.
+      const elements = [...s.elements]
+      if (to === 'forward') {
+        for (let i = elements.length - 2; i >= 0; i--) {
+          if (isSelected(elements[i]) && !isSelected(elements[i + 1])) [elements[i], elements[i + 1]] = [elements[i + 1], elements[i]]
+        }
+      } else {
+        for (let i = 1; i < elements.length; i++) {
+          if (isSelected(elements[i]) && !isSelected(elements[i - 1])) [elements[i], elements[i - 1]] = [elements[i - 1], elements[i]]
+        }
+      }
+      return { elements }
     }),
 
   detachArrows: (ids) => set((s) => ({ elements: applyPatches(s.elements, detachPatches(s.elements, ids)) })),

@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react'
-import { Arrow, Ellipse, Group, Image as KonvaImage, Line, Rect, Text } from 'react-konva'
+import { Arrow, Ellipse, Group, Image as KonvaImage, Line, Path, Rect, Text } from 'react-konva'
 import { useBoardImage } from '../hooks/useBoardImage'
 import {
   type BoardElement,
@@ -8,14 +8,17 @@ import {
   hasLabel,
   type ImageElement,
   isLinear,
+  type LinearElement,
+  type ShapeElement,
   type TableElement,
 } from '../lib/elements'
+import { arrowheadSize, CORNER_RADIUS, dashFor, type SketchPath, sketchLine, sketchShape } from '../lib/sketch'
 import { type Cell, CELL_PADDING, cellBox, cellFontStyle, HEADER_FILL } from '../lib/tables'
 import { freedrawOutline, penSize } from '../lib/freehand'
 import { FONT_FAMILY, LINE_HEIGHT, labelBox, labelLayout } from '../lib/text'
 
-/** Corner rounding for rectangles, in board pixels. */
-const CORNER_RADIUS = 8
+/** See-through, but still counts as filled for clicks (Konva's hit area ignores the fill's color). */
+const CLEAR = 'rgba(0,0,0,0)'
 
 type Props = {
   element: BoardElement
@@ -27,6 +30,114 @@ type Props = {
   faded: boolean
   /** For a table being edited: the cell open in the text editor, whose text is hidden meanwhile. */
   editingCell?: Cell | null
+}
+
+/** The pieces of a hand-drawn element. They only show; clicks go to the plain shape underneath. */
+function SketchPaths({ paths, dash }: { paths: SketchPath[]; dash?: number[] }) {
+  return (
+    <>
+      {paths.map((p, i) => (
+        <Path
+          key={i}
+          data={p.d}
+          stroke={p.stroke}
+          strokeWidth={p.strokeWidth}
+          fill={p.fill}
+          dash={p.dashable ? dash : undefined}
+          lineCap="round"
+          lineJoin="round"
+          listening={false}
+          perfectDrawEnabled={false}
+        />
+      ))}
+    </>
+  )
+}
+
+type OutlinedShapeElement = ShapeElement & { type: 'rectangle' | 'ellipse' | 'diamond' }
+
+/**
+ * A rectangle, ellipse or diamond. The plain Konva shape is always there as the click target
+ * (inside included when there's a background). Clean: it's what you see, plus fill lines for a
+ * line-pattern background. Hand-drawn: it's invisible, and the rough.js version is drawn instead.
+ */
+function OutlinedShape({ element, hitStrokeWidth }: { element: OutlinedShapeElement; hitStrokeWidth: number }) {
+  const { width: w, height: h, roughness } = element
+  const filled = element.fillColor !== 'transparent'
+  const hatched = filled && element.fillStyle !== 'solid'
+  const sketchy = roughness > 0
+  const paths = useMemo(
+    () => (sketchy ? sketchShape(element) : hatched ? sketchShape(element).filter((p) => !p.dashable) : []),
+    [element, sketchy, hatched],
+  )
+  const dash = dashFor(element.strokeStyle, element.strokeWidth)
+
+  const props = {
+    stroke: element.strokeColor,
+    strokeWidth: element.strokeWidth,
+    fill: filled ? (hatched ? CLEAR : element.fillColor) : undefined,
+    // Konva counts the inside of a shape as clickable even with no fill color, unless fill is
+    // switched off. Unfilled shapes are clickable only on their outline, so you can start a
+    // selection box inside them.
+    fillEnabled: filled,
+    hitStrokeWidth: Math.max(element.strokeWidth, hitStrokeWidth),
+    dash,
+    lineJoin: 'round' as const,
+    lineCap: 'round' as const,
+    opacity: sketchy ? 0 : 1,
+    // Faster drawing when a shape has both a fill and a stroke.
+    perfectDrawEnabled: false,
+  }
+
+  return (
+    <>
+      {!sketchy && <SketchPaths paths={paths} />}
+      {element.type === 'rectangle' && (
+        <Rect width={w} height={h} cornerRadius={Math.min(CORNER_RADIUS, w / 4, h / 4)} {...props} />
+      )}
+      {element.type === 'ellipse' && <Ellipse x={w / 2} y={h / 2} radiusX={w / 2} radiusY={h / 2} {...props} />}
+      {element.type === 'diamond' && <Line points={[w / 2, 0, w, h / 2, w / 2, h, 0, h / 2]} closed {...props} />}
+      {sketchy && <SketchPaths paths={paths} dash={dash} />}
+    </>
+  )
+}
+
+/** A line or arrow: plain Konva line (the click target), or rough.js on top of an invisible one. */
+function LinearShape({ element, hitStrokeWidth }: { element: LinearElement; hitStrokeWidth: number }) {
+  const sketchy = element.roughness > 0
+  const paths = useMemo(() => (sketchy ? sketchLine(element) : []), [element, sketchy])
+  const dash = dashFor(element.strokeStyle, element.strokeWidth)
+  const props = {
+    points: element.points,
+    stroke: element.strokeColor,
+    strokeWidth: element.strokeWidth,
+    hitStrokeWidth: Math.max(element.strokeWidth, hitStrokeWidth),
+    dash,
+    lineJoin: 'round' as const,
+    lineCap: 'round' as const,
+    opacity: sketchy ? 0 : 1,
+    perfectDrawEnabled: false,
+  }
+  const head = arrowheadSize(element.strokeWidth)
+
+  return (
+    <>
+      {element.type === 'arrow' ? (
+        <Arrow
+          {...props}
+          // The heads are filled triangles in the line's color (Konva draws them without the dash).
+          fill={element.strokeColor}
+          pointerLength={head}
+          pointerWidth={head}
+          pointerAtBeginning={element.startHead}
+          pointerAtEnding={element.endHead}
+        />
+      ) : (
+        <Line {...props} />
+      )}
+      {sketchy && <SketchPaths paths={paths} dash={dash} />}
+    </>
+  )
 }
 
 /** A pen stroke: the smooth outline from perfect-freehand, filled. Separate so the outline is only recomputed when the stroke changes. */
@@ -139,22 +250,8 @@ export const ElementShape = memo(function ElementShape({
   faded,
   editingCell = null,
 }: Props) {
-  const opacity = faded ? 0.25 : 1
-  const filled = element.fillColor !== 'transparent'
-  const style = {
-    stroke: element.strokeColor,
-    strokeWidth: element.strokeWidth,
-    fill: filled ? element.fillColor : undefined,
-    // Konva counts the inside of a shape as clickable even with no fill color, unless fill is
-    // switched off. Unfilled shapes are clickable only on their outline, like Excalidraw, so you
-    // can start a selection box inside them.
-    fillEnabled: filled,
-    hitStrokeWidth: Math.max(element.strokeWidth, hitStrokeWidth),
-    lineJoin: 'round' as const,
-    lineCap: 'round' as const,
-    // Faster drawing when a shape has both a fill and a stroke.
-    perfectDrawEnabled: false,
-  }
+  // The element's own opacity, and much fainter while the eraser is over it.
+  const opacity = element.opacity * (faded ? 0.25 : 1)
 
   if (element.type === 'freedraw') {
     return (
@@ -165,25 +262,9 @@ export const ElementShape = memo(function ElementShape({
   }
 
   if (isLinear(element)) {
-    // Arrowheads grow with the line width.
-    const head = 10 + element.strokeWidth * 2
     return (
       <Group id={element.id} name="element" x={element.x} y={element.y} opacity={opacity}>
-        {element.type === 'arrow' ? (
-          <Arrow
-            points={element.points}
-            {...style}
-            // The heads are filled triangles in the line's color.
-            fill={element.strokeColor}
-            fillEnabled
-            pointerLength={head}
-            pointerWidth={head}
-            pointerAtBeginning={element.startHead}
-            pointerAtEnding={element.endHead}
-          />
-        ) : (
-          <Line points={element.points} {...style} />
-        )}
+        <LinearShape element={element} hitStrokeWidth={hitStrokeWidth} />
       </Group>
     )
   }
@@ -224,11 +305,9 @@ export const ElementShape = memo(function ElementShape({
 
   return (
     <Group {...boxGroupProps(element)} opacity={opacity}>
-      {element.type === 'rectangle' && (
-        <Rect width={w} height={h} cornerRadius={Math.min(CORNER_RADIUS, w / 4, h / 4)} {...style} />
+      {(element.type === 'rectangle' || element.type === 'ellipse' || element.type === 'diamond') && (
+        <OutlinedShape element={element as OutlinedShapeElement} hitStrokeWidth={hitStrokeWidth} />
       )}
-      {element.type === 'ellipse' && <Ellipse x={w / 2} y={h / 2} radiusX={w / 2} radiusY={h / 2} {...style} />}
-      {element.type === 'diamond' && <Line points={[w / 2, 0, w, h / 2, w / 2, h, 0, h / 2]} closed {...style} />}
       {element.type === 'sticky' && (
         <Rect
           width={w}
