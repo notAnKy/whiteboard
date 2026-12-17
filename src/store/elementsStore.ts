@@ -11,6 +11,7 @@ type ElementsStore = {
   editingId: string | null
 
   addElement: (element: BoardElement) => void
+  addElements: (elements: BoardElement[]) => void
   updateElement: (id: string, patch: ElementPatch) => void
   /** Change several elements in one go (one re-render instead of many). */
   updateElements: (patches: Record<string, ElementPatch>) => void
@@ -72,6 +73,8 @@ export const useElementsStore = create<ElementsStore>()((set) => ({
   editingId: null,
 
   addElement: (element) => set((s) => withArrows([...s.elements, element])),
+
+  addElements: (elements) => set((s) => withArrows([...s.elements, ...elements])),
 
   updateElement: (id, patch) => set((s) => withArrows(applyPatches(s.elements, { [id]: patch }))),
 

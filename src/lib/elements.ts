@@ -67,12 +67,29 @@ export type FreedrawElement = BaseElement & {
 /** Elements made of points rather than a box. */
 export type PointsElement = LinearElement | FreedrawElement
 
-/** Anything that can sit on the board. More kinds (images...) join this list later. */
-export type BoardElement = ShapeElement | PointsElement
+/**
+ * A picture (pasted, dropped or picked from a file). The picture itself lives in the files store
+ * under `fileId`, so copies of the same picture share it. (x, y) is the top-left corner before rotation.
+ */
+export type ImageElement = BaseElement & {
+  type: 'image'
+  fileId: string
+  width: number
+  height: number
+  /** Degrees, clockwise, around the center of the box. */
+  rotation: number
+}
+
+/** Elements with a (possibly rotated) box: shapes, text and images. */
+export type BoxElement = ShapeElement | ImageElement
+
+/** Anything that can sit on the board. */
+export type BoardElement = BoxElement | PointsElement
 
 /** The fields of an element that can be changed after it's made. */
 export type ElementPatch =
   | Partial<Omit<ShapeElement, 'id' | 'type'>>
+  | Partial<Omit<ImageElement, 'id' | 'type'>>
   | Partial<Omit<LineElement, 'id' | 'type'>>
   | Partial<Omit<ArrowElement, 'id' | 'type'>>
   | Partial<Omit<FreedrawElement, 'id' | 'type'>>
@@ -97,9 +114,14 @@ export function hasPoints(element: BoardElement): element is PointsElement {
   return isLinear(element) || element.type === 'freedraw'
 }
 
-/** Box-shaped elements: the ones that have text, and that arrows can attach to. */
-export function isShape(element: BoardElement): element is ShapeElement {
+/** Elements with a box: the ones arrows can attach to. */
+export function isBox(element: BoardElement): element is BoxElement {
   return !hasPoints(element)
+}
+
+/** Shapes and text: the box elements that have text. */
+export function isShape(element: BoardElement): element is ShapeElement {
+  return isBox(element) && element.type !== 'image'
 }
 
 export function hasLabel(element: BoardElement): element is ShapeElement & { type: LabelShapeType } {
@@ -197,7 +219,7 @@ export function boxContainsPoint(box: Box, p: Point): boolean {
   return p.x >= box.x && p.y >= box.y && p.x <= box.x + box.width && p.y <= box.y + box.height
 }
 
-export function elementCenter(element: ShapeElement): Point {
+export function elementCenter(element: BoxElement): Point {
   return { x: element.x + element.width / 2, y: element.y + element.height / 2 }
 }
 

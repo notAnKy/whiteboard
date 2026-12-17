@@ -1,9 +1,10 @@
 import type Konva from 'konva'
 import { type MouseEvent, type PointerEvent, useRef } from 'react'
-import { Layer, Stage } from 'react-konva'
+import { Stage } from 'react-konva'
 import { useCameraControls } from '../hooks/useCameraControls'
 import { useDrawingTool } from '../hooks/useDrawingTool'
 import { useEraserTool } from '../hooks/useEraserTool'
+import { useImageInput } from '../hooks/useImageInput'
 import { useSelectTool } from '../hooks/useSelectTool'
 import { useTextTool } from '../hooks/useTextTool'
 import { useWindowSize } from '../hooks/useWindowSize'
@@ -13,16 +14,11 @@ import { localPoint } from '../lib/dom'
 import { hitTest } from '../lib/hitTest'
 import { isDrawingTool } from '../lib/tools'
 import { useCameraStore } from '../store/cameraStore'
-import { useElementsStore } from '../store/elementsStore'
 import { useToolStore } from '../store/toolStore'
-import { useUiStore } from '../store/uiStore'
-import { ElementShape } from './ElementShape'
+import { ElementsLayer } from './ElementsLayer'
 import { GridBackground } from './GridBackground'
 import { SelectionOverlay } from './SelectionOverlay'
 import { TextEditor } from './TextEditor'
-
-/** How wide the clickable band along a shape's outline is, in screen pixels. */
-const HIT_WIDTH = 10
 
 /** A small circle, centered on the pointer, for the eraser. */
 const ERASER_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(
@@ -37,9 +33,6 @@ const ERASER_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(
 export function Canvas() {
   const { width, height } = useWindowSize()
   const camera = useCameraStore((s) => s.camera)
-  const elements = useElementsStore((s) => s.elements)
-  const editingId = useElementsStore((s) => s.editingId)
-  const erasingIds = useUiStore((s) => s.erasingIds)
   const tool = useToolStore((s) => s.tool)
   const containerRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<Konva.Stage>(null)
@@ -49,6 +42,7 @@ export function Canvas() {
   const selectTool = useSelectTool(stageRef)
   const textTool = useTextTool(stageRef)
   const eraserTool = useEraserTool(stageRef)
+  const imageInput = useImageInput(containerRef)
 
   const toolCursor = isDrawingTool(tool)
     ? 'crosshair'
@@ -104,6 +98,7 @@ export function Canvas() {
         style={{ cursor }}
         {...cameraControls.handlers}
         {...pointerHandlers}
+        {...imageInput.handlers}
         onDoubleClick={onDoubleClick}
       >
         <GridBackground camera={camera} />
@@ -117,19 +112,16 @@ export function Canvas() {
           scaleX={camera.zoom}
           scaleY={camera.zoom}
         >
-          <Layer>
-            {elements.map((element) => (
-              <ElementShape
-                key={element.id}
-                element={element}
-                hitStrokeWidth={HIT_WIDTH / camera.zoom}
-                editing={element.id === editingId}
-                faded={erasingIds.includes(element.id)}
-              />
-            ))}
-          </Layer>
+          <ElementsLayer zoom={camera.zoom} />
           <SelectionOverlay zoom={camera.zoom} marquee={selectTool.marquee} />
         </Stage>
+        {imageInput.dragging && (
+          <div className="pointer-events-none absolute inset-3 flex items-center justify-center rounded-xl border-2 border-dashed border-indigo-400 bg-indigo-50/40">
+            <p className="rounded-md bg-white px-3 py-1.5 text-sm font-medium text-indigo-700 shadow-sm">
+              Drop images to add them to the board
+            </p>
+          </div>
+        )}
       </div>
       {/* Outside the canvas div, so clicks and drags inside the text box don't reach the tools. */}
       <TextEditor />

@@ -1,0 +1,32 @@
+import { Layer } from 'react-konva'
+import { useElementsStore } from '../store/elementsStore'
+import { useUiStore } from '../store/uiStore'
+import { ElementShape } from './ElementShape'
+
+/** How wide the clickable band along a shape's outline is, in screen pixels. */
+const HIT_WIDTH = 10
+
+/**
+ * Every element on the board. It reads the stores itself (rather than getting the elements from
+ * Canvas) so it updates in the same pass as the SelectionOverlay next to it: an element that is
+ * added and selected at once (like a pasted image) is already drawn when the resize handles look for it.
+ */
+export function ElementsLayer({ zoom }: { zoom: number }) {
+  const elements = useElementsStore((s) => s.elements)
+  const editingId = useElementsStore((s) => s.editingId)
+  const erasingIds = useUiStore((s) => s.erasingIds)
+
+  return (
+    <Layer>
+      {elements.map((element) => (
+        <ElementShape
+          key={element.id}
+          element={element}
+          hitStrokeWidth={HIT_WIDTH / zoom}
+          editing={element.id === editingId}
+          faded={erasingIds.includes(element.id)}
+        />
+      ))}
+    </Layer>
+  )
+}

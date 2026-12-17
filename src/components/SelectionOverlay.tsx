@@ -9,8 +9,8 @@ import {
   type ElementPatch,
   hasLabel,
   hasPoints,
+  isBox,
   isLinear,
-  isShape,
   type LinearElement,
   linePatchFromPoints,
   linePointsOnBoard,
@@ -102,6 +102,7 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
   const selected = elements.filter((el) => selectedIds.includes(el.id))
   const singleLinear: LinearElement | null = selected.length === 1 && isLinear(selected[0]) ? selected[0] : null
   const singleText = selected.length === 1 && selected[0].type === 'text'
+  const singleImage = selected.length === 1 && selected[0].type === 'image'
   const bindTarget = elements.find((el) => el.id === bindTargetId)
   // A single line or arrow gets end handles instead of a resize box.
   const transformKey = singleLinear ? '' : selectedIds.join(',')
@@ -191,7 +192,9 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
         flipEnabled={false}
         // One shape: free resize, Shift keeps the shape. Several: always keep the shape, so rotated ones don't
         // skew. Text: always, from the corners only, since resizing it changes the font size.
-        keepRatio={selectedIds.length > 1 || singleText}
+        // One image: keeps its shape so the picture isn't stretched, and Shift lets it stretch.
+        keepRatio={selectedIds.length > 1 || singleText || singleImage}
+        shiftBehavior={singleImage ? 'inverted' : 'default'}
         enabledAnchors={singleText ? CORNER_ANCHORS : ALL_ANCHORS}
         ignoreStroke
         padding={4}
@@ -210,7 +213,7 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
         onTransformEnd={onTransformEnd}
       />
 
-      {bindTarget && isShape(bindTarget) && (
+      {bindTarget && isBox(bindTarget) && (
         // Outline just outside the shape, turned with it.
         <Rect
           x={bindTarget.x + bindTarget.width / 2}

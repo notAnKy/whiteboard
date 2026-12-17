@@ -3,6 +3,7 @@ import {
   Diamond,
   Eraser,
   Hand,
+  ImagePlus,
   Lock,
   LockOpen,
   type LucideIcon,
@@ -15,6 +16,7 @@ import {
   Type,
 } from 'lucide-react'
 import { pickTool } from '../lib/actions'
+import { openImagePicker } from '../lib/images'
 import type { Tool } from '../lib/tools'
 import { useToolStore } from '../store/toolStore'
 
@@ -83,6 +85,18 @@ export function Toolbar() {
           )}
         </button>
       ))}
+
+      <div className="mx-1 h-6 w-px bg-neutral-200" />
+
+      <button
+        type="button"
+        className={`${buttonBase} ${idle}`}
+        title="Add an image (I) · You can also paste (Ctrl+V) or drop images on the board"
+        aria-label="Add an image"
+        onClick={openImagePicker}
+      >
+        <ImagePlus size={18} strokeWidth={1.75} />
+      </button>
     </div>
   )
 }

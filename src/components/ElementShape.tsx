@@ -1,6 +1,14 @@
 import { memo, useMemo } from 'react'
-import { Arrow, Ellipse, Group, Line, Rect, Text } from 'react-konva'
-import { type BoardElement, type FreedrawElement, hasLabel, isLinear } from '../lib/elements'
+import { Arrow, Ellipse, Group, Image as KonvaImage, Line, Rect, Text } from 'react-konva'
+import { useBoardImage } from '../hooks/useBoardImage'
+import {
+  type BoardElement,
+  type BoxElement,
+  type FreedrawElement,
+  hasLabel,
+  type ImageElement,
+  isLinear,
+} from '../lib/elements'
 import { freedrawOutline, penSize } from '../lib/freehand'
 import { FONT_FAMILY, LINE_HEIGHT, labelBox, labelLayout } from '../lib/text'
 
@@ -30,6 +38,28 @@ function FreedrawShape({ element, hitStrokeWidth }: { element: FreedrawElement; 
       perfectDrawEnabled={false}
     />
   )
+}
+
+/** A picture, or a gray box in its place until it has loaded. */
+function ImageShape({ element }: { element: ImageElement }) {
+  const image = useBoardImage(element.fileId)
+  const { width, height } = element
+  if (!image) return <Rect width={width} height={height} fill="#f1f1f4" stroke="#d4d4d8" strokeWidth={1} strokeScaleEnabled={false} />
+  return <KonvaImage image={image} width={width} height={height} perfectDrawEnabled={false} />
+}
+
+/** Placement for a box element's Group: by its center, so rotating turns it around the middle. */
+function boxGroupProps(element: BoxElement) {
+  const { width: w, height: h } = element
+  return {
+    id: element.id,
+    name: 'element',
+    x: element.x + w / 2,
+    y: element.y + h / 2,
+    offsetX: w / 2,
+    offsetY: h / 2,
+    rotation: element.rotation,
+  }
 }
 
 /**
@@ -90,6 +120,14 @@ export const ElementShape = memo(function ElementShape({ element, hitStrokeWidth
     )
   }
 
+  if (element.type === 'image') {
+    return (
+      <Group {...boxGroupProps(element)} opacity={opacity}>
+        <ImageShape element={element} />
+      </Group>
+    )
+  }
+
   const { width: w, height: h } = element
   const textStyle = {
     text: element.text,
@@ -109,16 +147,7 @@ export const ElementShape = memo(function ElementShape({ element, hitStrokeWidth
   }
 
   return (
-    <Group
-      id={element.id}
-      name="element"
-      x={element.x + w / 2}
-      y={element.y + h / 2}
-      offsetX={w / 2}
-      offsetY={h / 2}
-      rotation={element.rotation}
-      opacity={opacity}
-    >
+    <Group {...boxGroupProps(element)} opacity={opacity}>
       {element.type === 'rectangle' && (
         <Rect width={w} height={h} cornerRadius={Math.min(CORNER_RADIUS, w / 4, h / 4)} {...style} />
       )}

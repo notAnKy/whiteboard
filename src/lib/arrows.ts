@@ -3,11 +3,11 @@ import {
   type ArrowElement,
   type BoardElement,
   elementCenter,
-  isShape,
+  isBox,
   linePatchFromPoints,
   linePointsOnBoard,
   pointInElementBox,
-  type ShapeElement,
+  type BoxElement,
 } from './elements'
 
 /** Space left between an attached arrow's end and the shape's outline, in board pixels. */
@@ -25,12 +25,12 @@ export function findBindTarget(
   point: Point,
   exclude: (string | undefined)[],
   zoom: number,
-): ShapeElement | undefined {
+): BoxElement | undefined {
   const margin = BIND_DISTANCE / zoom
   const found = elements.findLast(
-    (el) => isShape(el) && !exclude.includes(el.id) && pointInElementBox(el, point, margin),
+    (el) => isBox(el) && !exclude.includes(el.id) && pointInElementBox(el, point, margin),
   )
-  return found && isShape(found) ? found : undefined
+  return found && isBox(found) ? found : undefined
 }
 
 /**
@@ -38,7 +38,7 @@ export function findBindTarget(
  * pushed out by `gap`. Works for rotated shapes and follows the real outline of
  * ellipses and diamonds, not just their box.
  */
-export function outlinePoint(shape: ShapeElement, toward: Point, gap = BIND_GAP): Point {
+export function outlinePoint(shape: BoxElement, toward: Point, gap = BIND_GAP): Point {
   const center = elementCenter(shape)
   let dx = toward.x - center.x
   let dy = toward.y - center.y
@@ -85,8 +85,8 @@ export function routeArrow(
 ): Pick<ArrowElement, 'x' | 'y' | 'points'> | null {
   const startShape = arrow.start ? byId.get(arrow.start.elementId) : undefined
   const endShape = arrow.end ? byId.get(arrow.end.elementId) : undefined
-  const from = startShape && isShape(startShape) ? startShape : undefined
-  const to = endShape && isShape(endShape) ? endShape : undefined
+  const from = startShape && isBox(startShape) ? startShape : undefined
+  const to = endShape && isBox(endShape) ? endShape : undefined
   if (!from && !to) return null
 
   const points = linePointsOnBoard(arrow)
