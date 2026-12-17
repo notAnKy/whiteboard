@@ -1,9 +1,54 @@
+import { nanoid } from 'nanoid'
 import { useElementsStore } from '../store/elementsStore'
 import { useToolStore } from '../store/toolStore'
+import type { Point } from './camera'
+import { type BoardElement, DEFAULT_STYLE, hasLabel, pointInElementBox } from './elements'
+import { DEFAULT_FONT_SIZE, measureText } from './text'
 import { isDrawingTool, type Tool } from './tools'
 
-/** Pick a tool from the toolbar or keyboard. Picking a drawing tool drops the current selection. */
+/** Pick a tool from the toolbar or keyboard. Picking a tool that makes things drops the current selection. */
 export function pickTool(tool: Tool) {
   useToolStore.getState().setTool(tool)
-  if (isDrawingTool(tool)) useElementsStore.getState().clearSelection()
+  if (isDrawingTool(tool) || tool === 'text') useElementsStore.getState().clearSelection()
+}
+
+/** Make an empty text element with its first line centered on `point`, and start typing into it. */
+export function createTextAt(point: Point) {
+  const id = nanoid()
+  const fontSize = DEFAULT_FONT_SIZE
+  const size = measureText('', fontSize)
+  const store = useElementsStore.getState()
+  store.addElement({
+    id,
+    type: 'text',
+    x: point.x,
+    y: point.y - size.height / 2,
+    ...size,
+    rotation: 0,
+    text: '',
+    fontSize,
+    ...DEFAULT_STYLE,
+  })
+  store.startEditing(id)
+}
+
+/**
+ * The element whose text a click at `point` should edit: the one clicked on (`hitId`), or else
+ * the topmost shape the point is inside of, so you can add a label by clicking in the middle of
+ * an unfilled shape. Lines have no text.
+ */
+export function textTargetAt(point: Point, hitId: string | null): BoardElement | undefined {
+  const { elements } = useElementsStore.getState()
+  if (hitId) {
+    const hit = elements.find((el) => el.id === hitId)
+    return hit && hit.type !== 'line' ? hit : undefined
+  }
+  return elements.findLast((el) => hasLabel(el) && pointInElementBox(el, point))
+}
+
+/** Edit the text of whatever is at `point`, or make a new text element there. */
+export function editOrCreateTextAt(point: Point, hitId: string | null) {
+  const target = textTargetAt(point, hitId)
+  if (target) useElementsStore.getState().startEditing(target.id)
+  else createTextAt(point)
 }

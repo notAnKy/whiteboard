@@ -15,6 +15,7 @@ const ARROWS: Record<string, [number, number]> = {
  * - Delete / Backspace: delete the selection
  * - Ctrl + A: select everything
  * - Arrow keys: nudge the selection 1px (Shift: 10px)
+ * - Enter: type into the selected shape or text
  * - Esc: drop the selection
  */
 export function useEditShortcuts() {
@@ -39,6 +40,12 @@ export function useEditShortcuts() {
         }
       } else if (e.key === 'Escape') {
         store.clearSelection()
+      } else if (e.key === 'Enter' && store.selectedIds.length === 1) {
+        const selected = store.elements.find((el) => el.id === store.selectedIds[0])
+        if (selected && selected.type !== 'line') {
+          e.preventDefault() // don't type the Enter into the editor that's about to open
+          store.startEditing(selected.id)
+        }
       } else if (e.key in ARROWS && hasSelection) {
         e.preventDefault()
         const step = e.shiftKey ? 10 : 1

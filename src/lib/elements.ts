@@ -1,6 +1,9 @@
 import type { Point } from './camera'
 
-export type ShapeType = 'rectangle' | 'diamond' | 'ellipse'
+/** Box-shaped element kinds. Text is a box too: it just has no outline. */
+export type ShapeType = 'rectangle' | 'diamond' | 'ellipse' | 'sticky' | 'text'
+/** Shapes that show their text as a label inside them (everything boxy except plain text). */
+export type LabelShapeType = Exclude<ShapeType, 'text'>
 
 type BaseElement = {
   id: string
@@ -13,13 +16,19 @@ type BaseElement = {
   strokeWidth: number
 }
 
-/** A box-shaped element. (x, y) is the top-left corner of its box before rotation. */
+/**
+ * A box-shaped element. (x, y) is the top-left corner of its box before rotation.
+ * For a text element, width/height are measured from the text; for the others, `text` is the label inside.
+ * Text is drawn in the element's strokeColor.
+ */
 export type ShapeElement = BaseElement & {
   type: ShapeType
   width: number
   height: number
   /** Degrees, clockwise, around the center of the box. */
   rotation: number
+  text: string
+  fontSize: number
 }
 
 /** A line. (x, y) is where it starts; `points` is [x1, y1, x2, y2, ...] measured from (x, y). */
@@ -40,7 +49,15 @@ export const DEFAULT_STYLE = {
   strokeWidth: 2,
 } as const
 
+/** Sticky notes: default paper color, and their size when placed with a click. */
+export const STICKY_COLOR = '#fff2a8'
+export const STICKY_SIZE = 200
+
 export type Box = { x: number; y: number; width: number; height: number }
+
+export function hasLabel(element: BoardElement): element is ShapeElement & { type: LabelShapeType } {
+  return element.type !== 'line' && element.type !== 'text'
+}
 
 /**
  * The box you get by dragging from `start` to `end`, in any direction.
@@ -131,4 +148,18 @@ export function boxContainsBox(outer: Box, inner: Box): boolean {
 
 export function boxContainsPoint(box: Box, p: Point): boolean {
   return p.x >= box.x && p.y >= box.y && p.x <= box.x + box.width && p.y <= box.y + box.height
+}
+
+/** Whether a board point falls inside the element's (possibly rotated) box. Lines have no inside. */
+export function pointInElementBox(element: BoardElement, p: Point): boolean {
+  if (element.type === 'line') return false
+  const cx = element.x + element.width / 2
+  const cy = element.y + element.height / 2
+  // Turn the point backwards by the element's rotation, then check against the upright box.
+  const angle = (-element.rotation * Math.PI) / 180
+  const dx = p.x - cx
+  const dy = p.y - cy
+  const lx = dx * Math.cos(angle) - dy * Math.sin(angle)
+  const ly = dx * Math.sin(angle) + dy * Math.cos(angle)
+  return Math.abs(lx) <= element.width / 2 && Math.abs(ly) <= element.height / 2
 }

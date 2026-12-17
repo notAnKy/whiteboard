@@ -1,10 +1,15 @@
 import type Konva from 'konva'
-import { type PointerEvent, useRef } from 'react'
+import { type MouseEvent, type PointerEvent, useRef } from 'react'
 import { Layer, Stage } from 'react-konva'
 import { useCameraControls } from '../hooks/useCameraControls'
 import { useDrawingTool } from '../hooks/useDrawingTool'
 import { useSelectTool } from '../hooks/useSelectTool'
+import { useTextTool } from '../hooks/useTextTool'
 import { useWindowSize } from '../hooks/useWindowSize'
+import { editOrCreateTextAt } from '../lib/actions'
+import { screenToWorld } from '../lib/camera'
+import { localPoint } from '../lib/dom'
+import { hitTest } from '../lib/hitTest'
 import { isDrawingTool } from '../lib/tools'
 import { useCameraStore } from '../store/cameraStore'
 import { useElementsStore } from '../store/elementsStore'
@@ -12,6 +17,7 @@ import { useToolStore } from '../store/toolStore'
 import { ElementShape } from './ElementShape'
 import { GridBackground } from './GridBackground'
 import { SelectionOverlay } from './SelectionOverlay'
+import { TextEditor } from './TextEditor'
 
 /** How wide the clickable band along a shape's outline is, in screen pixels. */
 const HIT_WIDTH = 10
@@ -25,6 +31,7 @@ export function Canvas() {
   const { width, height } = useWindowSize()
   const camera = useCameraStore((s) => s.camera)
   const elements = useElementsStore((s) => s.elements)
+  const editingId = useElementsStore((s) => s.editingId)
   const tool = useToolStore((s) => s.tool)
   const containerRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<Konva.Stage>(null)
@@ -32,17 +39,17 @@ export function Canvas() {
   const cameraControls = useCameraControls(containerRef)
   const drawingTool = useDrawingTool()
   const selectTool = useSelectTool(stageRef)
+  const textTool = useTextTool(stageRef)
 
-  const cursor =
-    cameraControls.cursor ??
-    (isDrawingTool(tool) ? 'crosshair' : tool === 'select' ? selectTool.cursor : null) ??
-    'default'
+  const toolCursor = isDrawingTool(tool) ? 'crosshair' : tool === 'text' ? 'text' : tool === 'select' ? selectTool.cursor : null
+  const cursor = cameraControls.cursor ?? toolCursor ?? 'default'
 
   // Each tool checks for itself whether it's the active one.
   const pointerHandlers = {
     onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
       drawingTool.onPointerDown(e)
       selectTool.onPointerDown(e)
+      textTool.onPointerDown(e)
     },
     onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
       drawingTool.onPointerMove(e)
@@ -51,6 +58,7 @@ export function Canvas() {
     onPointerUp: (e: PointerEvent<HTMLDivElement>) => {
       drawingTool.onPointerUp(e)
       selectTool.onPointerUp(e)
+      textTool.onPointerUp(e)
     },
     onPointerCancel: (e: PointerEvent<HTMLDivElement>) => {
       drawingTool.onPointerCancel(e)
@@ -58,32 +66,51 @@ export function Canvas() {
     },
   }
 
+  // Double-click with Select: edit the text of what's there, or start a new text.
+  const onDoubleClick = (e: MouseEvent<HTMLDivElement>) => {
+    if (useToolStore.getState().tool !== 'select') return
+    const screen = localPoint(e)
+    const hit = hitTest(stageRef.current, screen)
+    if (hit?.kind === 'control') return
+    editOrCreateTextAt(screenToWorld(useCameraStore.getState().camera, screen), hit?.id ?? null)
+  }
+
   return (
-    <div
-      ref={containerRef}
-      className="absolute inset-0 overflow-hidden bg-white"
-      style={{ cursor }}
-      {...cameraControls.handlers}
-      {...pointerHandlers}
-    >
-      <GridBackground camera={camera} />
-      <Stage
-        ref={stageRef}
-        className="relative"
-        width={width}
-        height={height}
-        x={camera.x}
-        y={camera.y}
-        scaleX={camera.zoom}
-        scaleY={camera.zoom}
+    <>
+      <div
+        ref={containerRef}
+        className="absolute inset-0 overflow-hidden bg-white"
+        style={{ cursor }}
+        {...cameraControls.handlers}
+        {...pointerHandlers}
+        onDoubleClick={onDoubleClick}
       >
-        <Layer>
-          {elements.map((element) => (
-            <ElementShape key={element.id} element={element} hitStrokeWidth={HIT_WIDTH / camera.zoom} />
-          ))}
-        </Layer>
-        <SelectionOverlay zoom={camera.zoom} marquee={selectTool.marquee} />
-      </Stage>
-    </div>
+        <GridBackground camera={camera} />
+        <Stage
+          ref={stageRef}
+          className="relative"
+          width={width}
+          height={height}
+          x={camera.x}
+          y={camera.y}
+          scaleX={camera.zoom}
+          scaleY={camera.zoom}
+        >
+          <Layer>
+            {elements.map((element) => (
+              <ElementShape
+                key={element.id}
+                element={element}
+                hitStrokeWidth={HIT_WIDTH / camera.zoom}
+                editing={element.id === editingId}
+              />
+            ))}
+          </Layer>
+          <SelectionOverlay zoom={camera.zoom} marquee={selectTool.marquee} />
+        </Stage>
+      </div>
+      {/* Outside the canvas div, so clicks and drags inside the text box don't reach the tools. */}
+      <TextEditor />
+    </>
   )
 }

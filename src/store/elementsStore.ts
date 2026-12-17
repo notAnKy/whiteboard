@@ -6,6 +6,8 @@ type ElementsStore = {
   elements: BoardElement[]
   /** Ids of the selected elements. */
   selectedIds: string[]
+  /** The element whose text is being typed into, if any. */
+  editingId: string | null
 
   addElement: (element: BoardElement) => void
   updateElement: (id: string, patch: ElementPatch) => void
@@ -19,6 +21,14 @@ type ElementsStore = {
   deleteSelected: () => void
   /** Move the selected elements by (dx, dy) board pixels. */
   moveSelected: (dx: number, dy: number) => void
+
+  /** Open the text editor on an element. */
+  startEditing: (id: string) => void
+  /**
+   * Close the text editor. Text elements left empty are deleted.
+   * With `select`, the element ends up selected (Esc); without, the selection is left alone (clicking away).
+   */
+  stopEditing: (select: boolean) => void
 }
 
 function applyPatches(elements: BoardElement[], patches: Record<string, ElementPatch>): BoardElement[] {
@@ -29,6 +39,7 @@ function applyPatches(elements: BoardElement[], patches: Record<string, ElementP
 export const useElementsStore = create<ElementsStore>()((set) => ({
   elements: [],
   selectedIds: [],
+  editingId: null,
 
   addElement: (element) => set((s) => ({ elements: [...s.elements, element] })),
 
@@ -61,5 +72,19 @@ export const useElementsStore = create<ElementsStore>()((set) => ({
         if (s.selectedIds.includes(el.id)) patches[el.id] = { x: el.x + dx, y: el.y + dy }
       }
       return { elements: applyPatches(s.elements, patches) }
+    }),
+
+  startEditing: (id) => set({ editingId: id, selectedIds: [] }),
+
+  stopEditing: (select) =>
+    set((s) => {
+      if (!s.editingId) return s
+      const element = s.elements.find((el) => el.id === s.editingId)
+      const emptyText = element?.type === 'text' && element.text.trim() === ''
+      return {
+        editingId: null,
+        elements: emptyText ? s.elements.filter((el) => el.id !== s.editingId) : s.elements,
+        selectedIds: select && element && !emptyText ? [element.id] : s.selectedIds,
+      }
     }),
 }))

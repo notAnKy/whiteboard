@@ -1,4 +1,16 @@
-import { Circle, Diamond, Hand, Lock, LockOpen, type LucideIcon, MousePointer2, Slash, Square } from 'lucide-react'
+import {
+  Circle,
+  Diamond,
+  Hand,
+  Lock,
+  LockOpen,
+  type LucideIcon,
+  MousePointer2,
+  Slash,
+  Square,
+  StickyNote,
+  Type,
+} from 'lucide-react'
 import { pickTool } from '../lib/actions'
 import type { Tool } from '../lib/tools'
 import { useToolStore } from '../store/toolStore'
@@ -20,6 +32,8 @@ const TOOL_BUTTONS: ToolButton[] = [
   { tool: 'diamond', label: 'Diamond', keys: 'D or 3', number: 3, Icon: Diamond },
   { tool: 'ellipse', label: 'Ellipse', keys: 'O or 4', number: 4, Icon: Circle },
   { tool: 'line', label: 'Line', keys: 'L or 5', number: 5, Icon: Slash },
+  { tool: 'text', label: 'Text', keys: 'T or 6', number: 6, Icon: Type },
+  { tool: 'sticky', label: 'Sticky note', keys: 'S or 7', number: 7, Icon: StickyNote },
 ]
 
 const buttonBase = 'relative flex h-9 w-9 items-center justify-center rounded-md transition-colors'

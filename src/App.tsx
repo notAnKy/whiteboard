@@ -18,7 +18,7 @@ export default function App() {
       {isEmpty && (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 text-center text-neutral-400">
           <p className="text-2xl font-medium">Your whiteboard</p>
-          <p className="text-sm">Pick a shape from the toolbar and drag to draw</p>
+          <p className="text-sm">Pick a shape from the toolbar and drag to draw · Double-click to write text</p>
           <p className="text-sm">Scroll or Space + drag to move around · Ctrl + scroll to zoom</p>
         </div>
       )}

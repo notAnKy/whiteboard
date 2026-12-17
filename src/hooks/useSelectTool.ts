@@ -10,6 +10,8 @@ import {
   getElementBounds,
   unionBoxes,
 } from '../lib/elements'
+import { localPoint } from '../lib/dom'
+import { hitTest as hitTestStage } from '../lib/hitTest'
 import { useCameraStore } from '../store/cameraStore'
 import { useElementsStore } from '../store/elementsStore'
 import { useToolStore } from '../store/toolStore'
@@ -19,14 +21,6 @@ type Gesture =
   | { kind: 'move'; pointerId: number; start: Point; origins: Map<string, Point> }
   /** Dragging a selection box. `keep` is what stays selected (Shift adds to the selection). */
   | { kind: 'marquee'; pointerId: number; start: Point; keep: string[] }
-
-type Hit = { kind: 'element'; id: string } | { kind: 'control' } | null
-
-/** Pointer position inside the canvas, in screen pixels. */
-function localPoint(e: PointerEvent<HTMLElement>): Point {
-  const rect = e.currentTarget.getBoundingClientRect()
-  return { x: e.clientX - rect.left, y: e.clientY - rect.top }
-}
 
 /**
  * The Select tool:
@@ -41,17 +35,7 @@ export function useSelectTool(stageRef: RefObject<Konva.Stage | null>) {
   const [marquee, setMarquee] = useState<Box | null>(null)
   const [hoveringElement, setHoveringElement] = useState(false)
 
-  /** What's under the pointer: an element, an editing control (handle), or nothing. */
-  const hitTest = (screen: Point): Hit => {
-    const stage = stageRef.current
-    let node: Konva.Node | null = stage?.getIntersection(screen) ?? null
-    while (node && node !== stage) {
-      if (node.hasName('control')) return { kind: 'control' }
-      if (node.hasName('element')) return { kind: 'element', id: node.id() }
-      node = node.getParent()
-    }
-    return null
-  }
+  const hitTest = (screen: Point) => hitTestStage(stageRef.current, screen)
 
   const startMove = (e: PointerEvent<HTMLElement>, start: Point, ids: string[]) => {
     const origins = new Map<string, Point>()

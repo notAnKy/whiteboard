@@ -6,17 +6,21 @@ import {
   type BoardElement,
   type Box,
   type ElementPatch,
+  hasLabel,
   type LineElement,
   linePatchFromPoints,
   linePointsOnBoard,
   snapAngle,
 } from '../lib/elements'
+import { measureText, MIN_FONT_SIZE, minHeightForLabel } from '../lib/text'
 import { ACCENT } from '../lib/theme'
 import { useElementsStore } from '../store/elementsStore'
 
 /** Shapes can't be resized smaller than this, in board pixels. */
 const MIN_SIZE = 4
 const ROTATION_SNAPS = [0, 45, 90, 135, 180, 225, 270, 315]
+const CORNER_ANCHORS = ['top-left', 'top-right', 'bottom-left', 'bottom-right']
+const ALL_ANCHORS = [...CORNER_ANCHORS, 'top-center', 'bottom-center', 'middle-left', 'middle-right']
 
 /**
  * After the resize handles change a node, Konva has stretched it with scale/rotation.
@@ -34,12 +38,25 @@ function bakeTransform(node: Konva.Node, element: BoardElement): ElementPatch {
     return linePatchFromPoints(points)
   }
 
-  const width = Math.max(MIN_SIZE, element.width * Math.abs(node.scaleX()))
-  const height = Math.max(MIN_SIZE, element.height * Math.abs(node.scaleY()))
   // The node is placed by its center, so its position is the new center.
   const center = node.position()
+  const scaleX = Math.abs(node.scaleX())
+  const scaleY = Math.abs(node.scaleY())
   node.setAttrs({ scaleX: 1, scaleY: 1, skewX: 0, skewY: 0 })
-  return { x: center.x - width / 2, y: center.y - height / 2, width, height, rotation: node.rotation() }
+  const rotation = node.rotation()
+
+  if (element.type === 'text') {
+    // Resizing text makes the letters bigger or smaller; the box then fits the text again.
+    const fontSize = Math.max(MIN_FONT_SIZE, element.fontSize * scaleY)
+    const size = measureText(element.text, fontSize)
+    return { x: center.x - size.width / 2, y: center.y - size.height / 2, ...size, fontSize, rotation }
+  }
+
+  const width = Math.max(MIN_SIZE, element.width * scaleX)
+  let height = Math.max(MIN_SIZE, element.height * scaleY)
+  // Never squash a shape smaller than its label.
+  if (hasLabel(element)) height = Math.max(height, minHeightForLabel({ ...element, width, height }))
+  return { x: center.x - width / 2, y: center.y - height / 2, width, height, rotation }
 }
 
 /** Set the cursor on the Konva canvas (it wins over the outer div's cursor while set). */
@@ -69,6 +86,7 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
 
   const selected = elements.filter((el) => selectedIds.includes(el.id))
   const singleLine: LineElement | null = selected.length === 1 && selected[0].type === 'line' ? selected[0] : null
+  const singleText = selected.length === 1 && selected[0].type === 'text'
   // A single line gets end handles instead of a resize box.
   const transformKey = singleLine ? '' : selectedIds.join(',')
 
@@ -119,8 +137,10 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
         ref={transformerRef}
         name="control"
         flipEnabled={false}
-        // One shape: free resize, Shift keeps the shape. Several: always keep the shape, so rotated ones don't skew.
-        keepRatio={selectedIds.length > 1}
+        // One shape: free resize, Shift keeps the shape. Several: always keep the shape, so rotated ones don't
+        // skew. Text: always, from the corners only, since resizing it changes the font size.
+        keepRatio={selectedIds.length > 1 || singleText}
+        enabledAnchors={singleText ? CORNER_ANCHORS : ALL_ANCHORS}
         ignoreStroke
         padding={4}
         anchorSize={9}

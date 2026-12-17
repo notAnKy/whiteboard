@@ -1,6 +1,7 @@
 import { memo } from 'react'
-import { Ellipse, Group, Line, Rect } from 'react-konva'
-import type { BoardElement } from '../lib/elements'
+import { Ellipse, Group, Line, Rect, Text } from 'react-konva'
+import { type BoardElement, hasLabel } from '../lib/elements'
+import { FONT_FAMILY, LINE_HEIGHT, labelBox, labelLayout } from '../lib/text'
 
 /** Corner rounding for rectangles, in board pixels. */
 const CORNER_RADIUS = 8
@@ -9,6 +10,8 @@ type Props = {
   element: BoardElement
   /** How wide the clickable band along the outline is, in board pixels. */
   hitStrokeWidth: number
+  /** True while this element's text is open in the text editor, which shows the text instead. */
+  editing: boolean
 }
 
 /**
@@ -19,7 +22,7 @@ type Props = {
  * them around the middle. Wrapped in memo so that while you change one shape, the
  * others don't redraw.
  */
-export const ElementShape = memo(function ElementShape({ element, hitStrokeWidth }: Props) {
+export const ElementShape = memo(function ElementShape({ element, hitStrokeWidth, editing }: Props) {
   const filled = element.fillColor !== 'transparent'
   const style = {
     stroke: element.strokeColor,
@@ -45,6 +48,23 @@ export const ElementShape = memo(function ElementShape({ element, hitStrokeWidth
   }
 
   const { width: w, height: h } = element
+  const textStyle = {
+    text: element.text,
+    fontSize: element.fontSize,
+    fontFamily: FONT_FAMILY,
+    lineHeight: LINE_HEIGHT,
+    fill: element.strokeColor,
+    visible: !editing,
+    perfectDrawEnabled: false,
+  }
+
+  let label = null
+  if (hasLabel(element) && element.text) {
+    const box = labelBox(element)
+    const { align, verticalAlign } = labelLayout(element.type)
+    label = <Text {...box} {...textStyle} align={align} verticalAlign={verticalAlign} wrap="word" />
+  }
+
   return (
     <Group
       id={element.id}
@@ -60,6 +80,22 @@ export const ElementShape = memo(function ElementShape({ element, hitStrokeWidth
       )}
       {element.type === 'ellipse' && <Ellipse x={w / 2} y={h / 2} radiusX={w / 2} radiusY={h / 2} {...style} />}
       {element.type === 'diamond' && <Line points={[w / 2, 0, w, h / 2, w / 2, h, 0, h / 2]} closed {...style} />}
+      {element.type === 'sticky' && (
+        <Rect
+          width={w}
+          height={h}
+          fill={element.fillColor}
+          cornerRadius={3}
+          shadowColor="#000000"
+          shadowOpacity={0.18}
+          shadowBlur={12}
+          shadowOffsetY={4}
+          perfectDrawEnabled={false}
+        />
+      )}
+      {/* The whole box of a text element is clickable, not just the letters. */}
+      {element.type === 'text' && <Text width={w} height={h} {...textStyle} wrap="none" />}
+      {label}
     </Group>
   )
 })
