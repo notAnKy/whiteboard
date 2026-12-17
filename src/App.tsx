@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CircleHelp } from 'lucide-react'
 import { Canvas } from './components/Canvas'
+import { ConfirmDialog } from './components/ConfirmDialog'
 import { ExportDialog } from './components/ExportDialog'
 import { HistoryControls } from './components/HistoryControls'
 import { MainMenu } from './components/MainMenu'
@@ -10,6 +11,7 @@ import { StylePanel } from './components/StylePanel'
 import { Toolbar } from './components/Toolbar'
 import { ZoomControls } from './components/ZoomControls'
 import { useClipboard } from './hooks/useClipboard'
+import { useDocumentTitle } from './hooks/useDocumentTitle'
 import { useEditShortcuts } from './hooks/useEditShortcuts'
 import { useToolShortcuts } from './hooks/useToolShortcuts'
 import { loadSavedBoard, startAutosave } from './lib/autosave'
@@ -21,6 +23,7 @@ export default function App() {
   useToolShortcuts()
   useEditShortcuts()
   useClipboard()
+  useDocumentTitle()
   const isEmpty = useElementsStore((s) => s.elements.length === 0)
   const [ready, setReady] = useState(false)
 
@@ -81,6 +84,7 @@ export default function App() {
       <MainMenu />
       <ShortcutsDialog />
       <ExportDialog />
+      <ConfirmDialog />
       <Toast />
     </main>
   )

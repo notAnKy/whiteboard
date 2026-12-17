@@ -3,7 +3,7 @@ import { pickTool } from '../lib/actions'
 import { cameraToFit } from '../lib/camera'
 import { duplicateSelection } from '../lib/clipboard'
 import { isTypingTarget } from '../lib/dom'
-import { openBoardPicker, saveBoardToFile } from '../lib/fileActions'
+import { openBoardPicker, saveBoard, saveBoardAs } from '../lib/fileActions'
 import { type BoardElement, getElementBounds, isShape, unionBoxes } from '../lib/elements'
 import { useCameraStore } from '../store/cameraStore'
 import { useElementsStore } from '../store/elementsStore'
@@ -33,16 +33,19 @@ function zoomToElements(elements: BoardElement[], maxZoom: number) {
  * - Arrow keys: nudge the selection 1px (Shift: 10px)
  * - Enter: type into the selected shape or text (for a table, into the cell last clicked)
  * - Esc: drop the selection. ?: show all shortcuts
- * - Ctrl + S: save to a file (even while typing). Ctrl + O: open a file. Ctrl + Shift + E: export an image
+ * - Ctrl + S: save into the board's file (even while typing). Ctrl + Shift + S: save as a new file
+ * - Ctrl + O: open a file. Ctrl + Shift + E: export an image
  */
 export function useEditShortcuts() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      // A question is showing: its buttons get the keys.
+      if (useUiStore.getState().confirm) return
       const ctrl = e.ctrlKey || e.metaKey
       // Saving works from anywhere, so the browser's own "save page" never shows up.
-      if (ctrl && !e.shiftKey && e.key.toLowerCase() === 's') {
+      if (ctrl && e.key.toLowerCase() === 's') {
         e.preventDefault()
-        void saveBoardToFile()
+        void (e.shiftKey ? saveBoardAs() : saveBoard())
         return
       }
       if (isTypingTarget(e.target)) return

@@ -1,6 +1,7 @@
 import { type DragEvent, type RefObject, useEffect, useState } from 'react'
 import { isTypingTarget } from '../lib/dom'
 import { isBoardFile, openBoardFile } from '../lib/fileActions'
+import type { FileHandle } from '../store/fileStore'
 import { insertImages, openImagePicker } from '../lib/images'
 import { setBoardPointer } from '../lib/pointer'
 
@@ -73,9 +74,18 @@ export function useImageInput(containerRef: RefObject<HTMLDivElement | null>) {
       if (!hasFiles(e)) return
       e.preventDefault()
       setDragging(false)
-      const board = [...e.dataTransfer.files].find(isBoardFile)
-      if (board) {
-        void openBoardFile(board)
+      const boardItem = [...e.dataTransfer.items].find((item) => item.kind === 'file' && isBoardFile(item.getAsFile()))
+      if (boardItem) {
+        const file = boardItem.getAsFile() as File
+        // Chrome and Edge can hand over the file itself, so Ctrl+S can save back into it. It has to
+        // be asked for now, during the drop.
+        const getHandle = (boardItem as DataTransferItem & { getAsFileSystemHandle?: () => Promise<unknown> })
+          .getAsFileSystemHandle
+        const handlePromise = getHandle ? getHandle.call(boardItem).catch(() => null) : Promise.resolve(null)
+        void handlePromise.then((handle) => {
+          const fileHandle = handle && (handle as { kind?: string }).kind === 'file' ? (handle as FileHandle) : null
+          return openBoardFile(file, fileHandle)
+        })
         return
       }
       const rect = e.currentTarget.getBoundingClientRect()

@@ -1,6 +1,7 @@
-import { createStore, delMany, get, getMany, keys, set } from 'idb-keyval'
+import { createStore, del, delMany, get, getMany, keys, set } from 'idb-keyval'
 import { useCameraStore } from '../store/cameraStore'
 import { useElementsStore } from '../store/elementsStore'
+import { type FileHandle, hasUnsavedChanges, useFileStore } from '../store/fileStore'
 import { type BoardFile, useFilesStore } from '../store/filesStore'
 import { type CurrentStyle, useStyleStore } from '../store/styleStore'
 import { useUiStore } from '../store/uiStore'
@@ -17,6 +18,8 @@ import { DEFAULT_FONT_SIZE } from './text'
 const db = createStore('whiteboard', 'board')
 const BOARD_KEY = 'board'
 const FILE_PREFIX = 'file:'
+/** The .board file on the computer that Ctrl+S saves into (Chrome and Edge can keep this across visits). */
+const FILE_HANDLE_KEY = 'fileHandle'
 /** Wait this long after the last change before saving, so a drag isn't saved 60 times a second. */
 const SAVE_DELAY = 400
 
@@ -26,6 +29,8 @@ type SavedBoard = {
   elements: BoardElement[]
   camera: Camera
   style: CurrentStyle
+  /** The .board file the board belongs to, and whether everything was saved to it. */
+  file?: { name: string; saved: boolean } | null
 }
 
 /** Pictures already in the database. */
@@ -67,6 +72,17 @@ export async function loadSavedBoard(): Promise<void> {
   if (camera) useCameraStore.getState().setCamera(camera)
   useStyleStore.setState({ style: restoreStyle(saved.style) })
 
+  // Which file the board belongs to. With the browser's link to the file, Ctrl+S still saves into it.
+  if (saved.file && typeof saved.file.name === 'string') {
+    const handle = ((await get(FILE_HANDLE_KEY, db).catch(() => undefined)) as FileHandle | undefined) ?? null
+    useFileStore.getState().setFile({
+      name: saved.file.name,
+      handle: handle && handle.name === saved.file.name ? handle : null,
+      // Unsaved changes stay unsaved after a reload.
+      savedElements: saved.file.saved ? elements : null,
+    })
+  }
+
   // Pictures whose images were deleted aren't needed any more (undo history starts fresh on load).
   const unused = (await keys(db)).filter((key) => String(key).startsWith(FILE_PREFIX) && !files[String(key).slice(FILE_PREFIX.length)])
   if (unused.length > 0) await delMany(unused, db)
@@ -83,14 +99,26 @@ async function save() {
       savedFiles.add(id)
     }
   }
+  const file = useFileStore.getState()
   const board: SavedBoard = {
     type: BOARD_TYPE,
     version: BOARD_VERSION,
     elements,
     camera: useCameraStore.getState().camera,
     style: useStyleStore.getState().style,
+    file: file.name ? { name: file.name, saved: !hasUnsavedChanges(elements, file.savedElements) } : null,
   }
   await set(BOARD_KEY, board, db)
+}
+
+/** Keep the link to the board's file (or forget it). Browsers that can't store it just skip this. */
+async function saveFileHandle(handle: FileHandle | null) {
+  try {
+    if (handle) await set(FILE_HANDLE_KEY, handle, db)
+    else await del(FILE_HANDLE_KEY, db)
+  } catch {
+    // Not storable here: Ctrl+S will ask where to save after a reload.
+  }
 }
 
 /**
@@ -116,6 +144,10 @@ export function startAutosave(): () => void {
     useElementsStore.subscribe((s, prev) => s.elements !== prev.elements && schedule()),
     useCameraStore.subscribe((s, prev) => s.camera !== prev.camera && schedule()),
     useStyleStore.subscribe((s, prev) => s.style !== prev.style && schedule()),
+    useFileStore.subscribe((s, prev) => {
+      if (s.handle !== prev.handle) void saveFileHandle(s.handle)
+      if (s !== prev) schedule()
+    }),
   ]
   const onHide = () => {
     if (document.visibilityState === 'hidden') saveNow()

@@ -18,6 +18,8 @@ type UiStore = {
   /** Whether the export-image dialog is open. */
   exportOpen: boolean
   setExportOpen: (open: boolean) => void
+  /** A question waiting for an answer (see askConfirm). */
+  confirm: { message: string; confirmLabel: string; resolve: (ok: boolean) => void } | null
   /** A short message shown at the bottom of the screen for a few seconds (e.g. "Board saved"). */
   toast: { id: number; message: string } | null
   showToast: (message: string) => void
@@ -33,9 +35,28 @@ export const useUiStore = create<UiStore>()((set) => ({
   setTableCell: (cell) => set({ tableCell: cell }),
   helpOpen: false,
   setHelpOpen: (open) => set({ helpOpen: open }),
+  confirm: null,
   exportOpen: false,
   setExportOpen: (open) => set({ exportOpen: open }),
   toast: null,
   showToast: (message) => set({ toast: { id: Date.now(), message } }),
   hideToast: () => set({ toast: null }),
 }))
+
+/** Ask the user to confirm something in a dialog. Resolves true for the confirm button, false for Cancel. */
+export function askConfirm(message: string, confirmLabel: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    // A question already showing is answered "no" first.
+    useUiStore.getState().confirm?.resolve(false)
+    useUiStore.setState({
+      confirm: {
+        message,
+        confirmLabel,
+        resolve: (ok) => {
+          useUiStore.setState({ confirm: null })
+          resolve(ok)
+        },
+      },
+    })
+  })
+}

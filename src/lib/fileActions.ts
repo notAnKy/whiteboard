@@ -1,19 +1,19 @@
 import { useCameraStore } from '../store/cameraStore'
 import { useElementsStore } from '../store/elementsStore'
+import { type FileHandle, hasUnsavedChanges, useFileStore } from '../store/fileStore'
 import { useFilesStore } from '../store/filesStore'
-import { useUiStore } from '../store/uiStore'
+import { resetHistory } from '../store/historyStore'
+import { askConfirm, useUiStore } from '../store/uiStore'
 import { rerouteArrows } from './arrows'
 import { BOARD_EXTENSION, type BoardData, parseBoard, serializeBoard } from './boardFile'
 import { cameraToFit } from './camera'
 import { getElementBounds, unionBoxes } from './elements'
 
 // The browser's "save as" / "open" dialogs (Chrome and Edge). Other browsers download the file / use a file input.
-type FileHandle = { name: string; createWritable: () => Promise<{ write: (data: Blob | string) => Promise<void>; close: () => Promise<void> }> }
-type OpenHandle = { getFile: () => Promise<File> }
 type PickerOptions = { suggestedName?: string; types?: { description: string; accept: Record<string, string[]> }[] }
 type PickerWindow = Window & {
   showSaveFilePicker?: (options: PickerOptions) => Promise<FileHandle>
-  showOpenFilePicker?: (options: PickerOptions) => Promise<OpenHandle[]>
+  showOpenFilePicker?: (options: PickerOptions) => Promise<FileHandle[]>
 }
 const pickerWindow = window as PickerWindow
 
@@ -43,17 +43,58 @@ export function datedName(extension: string): string {
   return `board-${new Date().toISOString().slice(0, 10)}${extension}`
 }
 
-/** Ctrl+S: save the whole board (pictures included) as a .board file. */
-export async function saveBoardToFile() {
+/** The board as .board file text, plus the elements it holds (to know later whether anything changed). */
+function boardText() {
   const { elements } = useElementsStore.getState()
-  const text = serializeBoard(elements, useFilesStore.getState().files)
-  const name = datedName(BOARD_EXTENSION)
+  return { elements, text: serializeBoard(elements, useFilesStore.getState().files) }
+}
+
+/** Ask for permission to write to a file opened earlier (the browser asks the user once). */
+async function canWrite(handle: FileHandle): Promise<boolean> {
+  if (!handle.queryPermission || !handle.requestPermission) return true
+  if ((await handle.queryPermission({ mode: 'readwrite' })) === 'granted') return true
+  return (await handle.requestPermission({ mode: 'readwrite' })) === 'granted'
+}
+
+async function writeFile(handle: FileHandle, text: string) {
+  const writable = await handle.createWritable()
+  await writable.write(text)
+  await writable.close()
+}
+
+/**
+ * Ctrl+S: save into the file the board was last saved to or opened from. The first time (or in
+ * browsers that can't write to files) this is the same as Save as.
+ */
+export async function saveBoard() {
+  const { handle } = useFileStore.getState()
+  if (handle) {
+    const { elements, text } = boardText()
+    try {
+      if (await canWrite(handle)) {
+        await writeFile(handle, text)
+        useFileStore.getState().setFile({ name: handle.name, handle, savedElements: elements })
+        toast(`Saved to ${handle.name}`)
+        return
+      }
+      toast(`No permission to change ${handle.name}. Choose where to save instead.`)
+    } catch (error) {
+      if (isCancel(error)) return
+      // The file was moved or deleted, or can't be written: ask where to save instead.
+    }
+  }
+  await saveBoardAs()
+}
+
+/** Ctrl+Shift+S: choose a file to save the board into (from then on, Ctrl+S saves there). */
+export async function saveBoardAs() {
+  const { elements, text } = boardText()
+  const suggested = useFileStore.getState().name ?? datedName(BOARD_EXTENSION)
   if (pickerWindow.showSaveFilePicker) {
     try {
-      const handle = await pickerWindow.showSaveFilePicker({ suggestedName: name, types: BOARD_TYPES })
-      const writable = await handle.createWritable()
-      await writable.write(text)
-      await writable.close()
+      const handle = await pickerWindow.showSaveFilePicker({ suggestedName: suggested, types: BOARD_TYPES })
+      await writeFile(handle, text)
+      useFileStore.getState().setFile({ name: handle.name, handle, savedElements: elements })
       toast(`Saved ${handle.name}`)
       return
     } catch (error) {
@@ -61,13 +102,23 @@ export async function saveBoardToFile() {
       // Not allowed here (e.g. inside a frame): fall back to a download.
     }
   }
-  downloadBlob(new Blob([text], { type: 'application/json' }), name)
-  toast(`Saved ${name} to your downloads`)
+  downloadBlob(new Blob([text], { type: 'application/json' }), suggested)
+  // A download can't be written to again, so the next Ctrl+S downloads a fresh copy.
+  useFileStore.getState().setFile({ name: suggested, handle: null, savedElements: elements })
+  toast(`Saved ${suggested} to your downloads`)
 }
 
-/** Replace the board with a loaded one, and show all of it. Ctrl+Z brings the previous board back. */
-function showBoard(data: BoardData, name: string) {
-  const hadContent = useElementsStore.getState().elements.length > 0
+/** Before replacing the board: if it has work not saved to a file, ask first. True to go ahead. */
+async function okToReplace(newName: string): Promise<boolean> {
+  const { elements } = useElementsStore.getState()
+  const { name, savedElements } = useFileStore.getState()
+  if (!hasUnsavedChanges(elements, savedElements)) return true
+  const current = name ? `Your changes to ${name} aren't saved.` : "The current board isn't saved to a file."
+  return askConfirm(`Open ${newName}? ${current} It will be replaced.`, `Open ${newName}`)
+}
+
+/** Replace the board with a loaded one and show all of it. Undo starts fresh: it can't go back across files. */
+function showBoard(data: BoardData) {
   useFilesStore.getState().addFiles(Object.values(data.files))
   useElementsStore.setState({
     elements: rerouteArrows(data.elements),
@@ -75,18 +126,27 @@ function showBoard(data: BoardData, name: string) {
     editingId: null,
     editingCell: null,
   })
+  resetHistory()
   const box = unionBoxes(data.elements.map(getElementBounds))
   useCameraStore.getState().setCamera(box ? cameraToFit(box, 1) : { x: 0, y: 0, zoom: 1 })
-  toast(hadContent ? `Opened ${name} · Ctrl+Z to go back to your previous board` : `Opened ${name}`)
 }
 
-/** Open a .board file (from the file picker or dropped on the board). */
-export async function openBoardFile(file: File) {
+/**
+ * Open a .board file (from the file picker or dropped on the board). With `handle`, Ctrl+S
+ * saves back into it.
+ */
+export async function openBoardFile(file: File, handle: FileHandle | null = null) {
+  let data: BoardData
   try {
-    showBoard(parseBoard(await file.text()), file.name)
+    data = parseBoard(await file.text())
   } catch (error) {
     toast(error instanceof Error ? `${file.name}: ${error.message}` : `Couldn't open ${file.name}`)
+    return
   }
+  if (!(await okToReplace(file.name))) return
+  showBoard(data)
+  useFileStore.getState().setFile({ name: file.name, handle, savedElements: useElementsStore.getState().elements })
+  toast(`Opened ${file.name}`)
 }
 
 /** Ctrl+O: choose a .board file to open. */
@@ -94,7 +154,7 @@ export async function openBoardPicker() {
   if (pickerWindow.showOpenFilePicker) {
     try {
       const [handle] = await pickerWindow.showOpenFilePicker({ types: BOARD_TYPES })
-      if (handle) await openBoardFile(await handle.getFile())
+      if (handle) await openBoardFile(await handle.getFile(), handle)
       return
     } catch (error) {
       if (isCancel(error)) return
@@ -110,13 +170,17 @@ export async function openBoardPicker() {
   input.click()
 }
 
-export function isBoardFile(file: File): boolean {
-  return file.name.toLowerCase().endsWith(BOARD_EXTENSION)
+export function isBoardFile(file: File | null): file is File {
+  return !!file && file.name.toLowerCase().endsWith(BOARD_EXTENSION)
 }
 
-/** Start over with an empty board. Ctrl+Z brings it back. */
+/**
+ * Start over with an empty board. Ctrl+Z brings the drawing back. The board also lets go of its
+ * file, so Ctrl+S can't save the empty board over it.
+ */
 export function clearBoard() {
   if (useElementsStore.getState().elements.length === 0) return
   useElementsStore.setState({ elements: [], selectedIds: [], editingId: null, editingCell: null })
+  useFileStore.getState().clearFile()
   toast('Board cleared · Ctrl+Z to bring it back')
 }

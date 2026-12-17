@@ -1,6 +1,8 @@
-import { FolderOpen, Image, Keyboard, Menu, Save, Trash2 } from 'lucide-react'
+import { FilePlus2, FolderOpen, Image, Keyboard, Menu, Save, Trash2 } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { clearBoard, openBoardPicker, saveBoardToFile } from '../lib/fileActions'
+import { clearBoard, openBoardPicker, saveBoard, saveBoardAs } from '../lib/fileActions'
+import { useElementsStore } from '../store/elementsStore'
+import { hasUnsavedChanges, useFileStore } from '../store/fileStore'
 import { useUiStore } from '../store/uiStore'
 
 function MenuItem({ icon, label, keys, onClick }: { icon: ReactNode; label: string; keys?: string; onClick: () => void }) {
@@ -18,10 +20,34 @@ function MenuItem({ icon, label, keys, onClick }: { icon: ReactNode; label: stri
   )
 }
 
+/** Which file the board belongs to, and whether it has unsaved changes. */
+function FileStatus() {
+  const name = useFileStore((s) => s.name)
+  const handle = useFileStore((s) => s.handle)
+  const savedElements = useFileStore((s) => s.savedElements)
+  const elements = useElementsStore((s) => s.elements)
+  if (!name) return null
+  const unsaved = hasUnsavedChanges(elements, savedElements)
+  return (
+    <div className="mb-1 rounded-md bg-neutral-50 px-2.5 py-2 text-xs leading-snug">
+      <p className="truncate font-medium text-neutral-700" title={name}>
+        {name}
+      </p>
+      <p className={unsaved ? 'text-amber-600' : 'text-neutral-400'}>
+        {unsaved ? 'Unsaved changes · Ctrl+S to save' : 'All changes saved to this file'}
+      </p>
+      {!handle && (
+        <p className="mt-1 text-neutral-400">This browser saves a new copy to your downloads each time.</p>
+      )}
+    </div>
+  )
+}
+
 /** The ☰ menu in the top-right corner: open, save, export, clear, shortcuts. */
 export function MainMenu() {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
+  const fileName = useFileStore((s) => s.name)
 
   // Close when clicking anywhere else or pressing Esc.
   useEffect(() => {
@@ -61,8 +87,15 @@ export function MainMenu() {
       </button>
       {open && (
         <div role="menu" className="absolute top-13 right-0 w-64 rounded-lg border border-neutral-200 bg-white p-1.5 shadow-lg">
+          <FileStatus />
           <MenuItem icon={<FolderOpen size={16} />} label="Open…" keys="Ctrl+O" onClick={pick(() => void openBoardPicker())} />
-          <MenuItem icon={<Save size={16} />} label="Save to file…" keys="Ctrl+S" onClick={pick(() => void saveBoardToFile())} />
+          <MenuItem
+            icon={<Save size={16} />}
+            label={fileName ? 'Save' : 'Save to file…'}
+            keys="Ctrl+S"
+            onClick={pick(() => void saveBoard())}
+          />
+          <MenuItem icon={<FilePlus2 size={16} />} label="Save as…" keys="Ctrl+Shift+S" onClick={pick(() => void saveBoardAs())} />
           <MenuItem icon={<Image size={16} />} label="Export image…" keys="Ctrl+Shift+E" onClick={pick(() => ui.setExportOpen(true))} />
           <div className="my-1 h-px bg-neutral-200" />
           <MenuItem icon={<Trash2 size={16} />} label="Clear board" onClick={pick(clearBoard)} />
