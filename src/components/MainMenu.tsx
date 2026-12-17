@@ -1,6 +1,7 @@
-import { FilePlus2, FolderOpen, Image, Keyboard, LayoutTemplate, Menu, Save, Trash2 } from 'lucide-react'
+import { Download, FilePlus2, FolderOpen, Image, Keyboard, LayoutTemplate, Menu, Save, Trash2 } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { clearBoard, openBoardPicker, saveBoard, saveBoardAs } from '../lib/fileActions'
+import { installApp, useInstallStore } from '../lib/install'
 import { useElementsStore } from '../store/elementsStore'
 import { hasUnsavedChanges, useFileStore } from '../store/fileStore'
 import { useUiStore } from '../store/uiStore'
@@ -48,6 +49,7 @@ export function MainMenu() {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const fileName = useFileStore((s) => s.name)
+  const canInstall = useInstallStore((s) => s.prompt !== null)
 
   // Close when clicking anywhere else or pressing Esc.
   useEffect(() => {
@@ -101,6 +103,9 @@ export function MainMenu() {
           <MenuItem icon={<LayoutTemplate size={16} />} label="Templates…" onClick={pick(() => ui.setTemplatesOpen(true))} />
           <MenuItem icon={<Trash2 size={16} />} label="Clear board" onClick={pick(clearBoard)} />
           <MenuItem icon={<Keyboard size={16} />} label="Keyboard shortcuts" keys="?" onClick={pick(() => ui.setHelpOpen(true))} />
+          {canInstall && (
+            <MenuItem icon={<Download size={16} />} label="Install app" onClick={pick(() => void installApp())} />
+          )}
           <p className="px-2.5 pt-2 pb-1 text-xs leading-snug text-neutral-400">
             Your board is saved in this browser as you work. Save to file to keep a copy or move it to another computer.
           </p>

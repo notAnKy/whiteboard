@@ -2,6 +2,8 @@
 
 An infinite whiteboard that runs in the browser. Sketch ideas, draw flowcharts and UML diagrams, plan with sticky notes and tables, and save your boards as files on your own computer. No account needed.
 
+**Try it: [whiteboard-xi-eight.vercel.app](https://whiteboard-xi-eight.vercel.app/)**
+
 ![The editor with a UML class diagram](docs/screenshots/editor.jpg)
 
 ## Features
@@ -33,7 +35,7 @@ An infinite whiteboard that runs in the browser. Sketch ideas, draw flowcharts a
 
 **Anywhere**
 - Works with mouse, trackpad, pen and touch: two fingers pan and pinch to zoom
-- Install it as an app from Chrome or Edge; it then works offline and opens `.board` files
+- Install it as an app from Chrome or Edge (menu → Install app, or the install icon in the address bar); it then opens in its own window, works offline and opens `.board` files
 
 ## Screenshots
 
@@ -87,6 +89,7 @@ Press `?` in the app to see them all. The main ones:
 - [rough.js](https://roughjs.com/) for the hand-drawn look and [perfect-freehand](https://github.com/steveruizok/perfect-freehand) for pen strokes
 - [idb-keyval](https://github.com/jakearchibald/idb-keyval) for saving in the browser
 - [vite-plugin-pwa](https://vite-pwa-org.netlify.app/) for the installable, offline app
+- Hosted on [Vercel](https://vercel.com/), with Vercel Web Analytics and Speed Insights
 
 ## Project layout
 
