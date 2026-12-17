@@ -1,41 +1,65 @@
 import { memo } from 'react'
-import { Ellipse, Line, Rect } from 'react-konva'
+import { Ellipse, Group, Line, Rect } from 'react-konva'
 import type { BoardElement } from '../lib/elements'
 
 /** Corner rounding for rectangles, in board pixels. */
 const CORNER_RADIUS = 8
 
+type Props = {
+  element: BoardElement
+  /** How wide the clickable band along the outline is, in board pixels. */
+  hitStrokeWidth: number
+}
+
 /**
- * Draws one element. Wrapped in memo so that while you draw or move one shape,
- * the others don't redraw.
+ * Draws one element. Each element is a Group named "element" with the element's id,
+ * which is how clicks and the resize handles find it.
+ *
+ * Box shapes are placed by their center (offset = half the size), so rotating turns
+ * them around the middle. Wrapped in memo so that while you change one shape, the
+ * others don't redraw.
  */
-export const ElementShape = memo(function ElementShape({ element }: { element: BoardElement }) {
+export const ElementShape = memo(function ElementShape({ element, hitStrokeWidth }: Props) {
+  const filled = element.fillColor !== 'transparent'
   const style = {
     stroke: element.strokeColor,
     strokeWidth: element.strokeWidth,
-    fill: element.fillColor === 'transparent' ? undefined : element.fillColor,
+    fill: filled ? element.fillColor : undefined,
+    // Konva counts the inside of a shape as clickable even with no fill color, unless fill is
+    // switched off. Unfilled shapes are clickable only on their outline, like Excalidraw, so you
+    // can start a selection box inside them.
+    fillEnabled: filled,
+    hitStrokeWidth: Math.max(element.strokeWidth, hitStrokeWidth),
     lineJoin: 'round' as const,
     lineCap: 'round' as const,
     // Faster drawing when a shape has both a fill and a stroke.
     perfectDrawEnabled: false,
   }
 
-  switch (element.type) {
-    case 'rectangle': {
-      const { x, y, width, height } = element
-      const radius = Math.min(CORNER_RADIUS, width / 4, height / 4)
-      return <Rect x={x} y={y} width={width} height={height} cornerRadius={radius} {...style} />
-    }
-    case 'ellipse': {
-      const { x, y, width, height } = element
-      // Konva places ellipses by their center.
-      return <Ellipse x={x + width / 2} y={y + height / 2} radiusX={width / 2} radiusY={height / 2} {...style} />
-    }
-    case 'diamond': {
-      const { x, y, width: w, height: h } = element
-      return <Line x={x} y={y} points={[w / 2, 0, w, h / 2, w / 2, h, 0, h / 2]} closed {...style} />
-    }
-    case 'line':
-      return <Line x={element.x} y={element.y} points={element.points} {...style} />
+  if (element.type === 'line') {
+    return (
+      <Group id={element.id} name="element" x={element.x} y={element.y}>
+        <Line points={element.points} {...style} />
+      </Group>
+    )
   }
+
+  const { width: w, height: h } = element
+  return (
+    <Group
+      id={element.id}
+      name="element"
+      x={element.x + w / 2}
+      y={element.y + h / 2}
+      offsetX={w / 2}
+      offsetY={h / 2}
+      rotation={element.rotation}
+    >
+      {element.type === 'rectangle' && (
+        <Rect width={w} height={h} cornerRadius={Math.min(CORNER_RADIUS, w / 4, h / 4)} {...style} />
+      )}
+      {element.type === 'ellipse' && <Ellipse x={w / 2} y={h / 2} radiusX={w / 2} radiusY={h / 2} {...style} />}
+      {element.type === 'diamond' && <Line points={[w / 2, 0, w, h / 2, w / 2, h, 0, h / 2]} closed {...style} />}
+    </Group>
+  )
 })

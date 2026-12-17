@@ -36,9 +36,11 @@ export function useDrawingTool() {
     const element: BoardElement =
       tool === 'line'
         ? { id, type: 'line', x: start.x, y: start.y, points: [0, 0, 0, 0], ...DEFAULT_STYLE }
-        : { id, type: tool, x: start.x, y: start.y, width: 0, height: 0, ...DEFAULT_STYLE }
+        : { id, type: tool, x: start.x, y: start.y, width: 0, height: 0, rotation: 0, ...DEFAULT_STYLE }
 
-    useElementsStore.getState().addElement(element)
+    const store = useElementsStore.getState()
+    store.clearSelection()
+    store.addElement(element)
     // Keep getting move/up events even if the pointer leaves the window.
     e.currentTarget.setPointerCapture(e.pointerId)
     drawingRef.current = { pointerId: e.pointerId, id, tool, start }
@@ -63,7 +65,7 @@ export function useDrawingTool() {
     if (!drawing || drawing.pointerId !== e.pointerId) return
     drawingRef.current = null
 
-    const { elements, removeElement } = useElementsStore.getState()
+    const { elements, removeElement, setSelection } = useElementsStore.getState()
     const element = elements.find((el) => el.id === drawing.id)
     const minSize = MIN_DRAW_SIZE / useCameraStore.getState().camera.zoom
     const tooSmall =
@@ -73,8 +75,12 @@ export function useDrawingTool() {
         : element.width < minSize && element.height < minSize)
     if (tooSmall) removeElement(drawing.id)
 
+    // Unless the tool is locked, go back to Select with the new shape selected, ready to adjust.
     const { locked, setTool } = useToolStore.getState()
-    if (!locked) setTool('select')
+    if (!locked) {
+      setTool('select')
+      if (!tooSmall) setSelection([drawing.id])
+    }
   }
 
   return {

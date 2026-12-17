@@ -1,4 +1,5 @@
 import { Circle, Diamond, Hand, Lock, LockOpen, type LucideIcon, MousePointer2, Slash, Square } from 'lucide-react'
+import { pickTool } from '../lib/actions'
 import type { Tool } from '../lib/tools'
 import { useToolStore } from '../store/toolStore'
 
@@ -29,7 +30,6 @@ const active = 'bg-indigo-100 text-indigo-700'
 export function Toolbar() {
   const tool = useToolStore((s) => s.tool)
   const locked = useToolStore((s) => s.locked)
-  const setTool = useToolStore((s) => s.setTool)
   const toggleLocked = useToolStore((s) => s.toggleLocked)
 
   return (
@@ -55,7 +55,7 @@ export function Toolbar() {
           title={`${label} (${keys})`}
           aria-label={label}
           aria-pressed={tool === t}
-          onClick={() => setTool(t)}
+          onClick={() => pickTool(t)}
         >
           <Icon size={18} strokeWidth={1.75} />
           {number !== undefined && (

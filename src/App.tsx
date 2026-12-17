@@ -1,11 +1,13 @@
 import { Canvas } from './components/Canvas'
 import { Toolbar } from './components/Toolbar'
 import { ZoomControls } from './components/ZoomControls'
+import { useEditShortcuts } from './hooks/useEditShortcuts'
 import { useToolShortcuts } from './hooks/useToolShortcuts'
 import { useElementsStore } from './store/elementsStore'
 
 export default function App() {
   useToolShortcuts()
+  useEditShortcuts()
   const isEmpty = useElementsStore((s) => s.elements.length === 0)
 
   return (

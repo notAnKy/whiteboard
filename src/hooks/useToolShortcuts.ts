@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { pickTool } from '../lib/actions'
 import { isTypingTarget } from '../lib/dom'
 import { TOOL_SHORTCUTS } from '../lib/tools'
 import { useToolStore } from '../store/toolStore'
@@ -8,12 +9,11 @@ export function useToolShortcuts() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || isTypingTarget(e.target)) return
-      const { setTool, toggleLocked } = useToolStore.getState()
       const key = e.key.toLowerCase()
 
-      if (key === 'escape') setTool('select')
-      else if (key === 'q') toggleLocked()
-      else if (key in TOOL_SHORTCUTS) setTool(TOOL_SHORTCUTS[key])
+      if (key === 'escape') pickTool('select')
+      else if (key === 'q') useToolStore.getState().toggleLocked()
+      else if (key in TOOL_SHORTCUTS) pickTool(TOOL_SHORTCUTS[key])
     }
 
     window.addEventListener('keydown', onKeyDown)
