@@ -15,6 +15,9 @@ type UiStore = {
   /** Whether the keyboard shortcuts sheet is open. */
   helpOpen: boolean
   setHelpOpen: (open: boolean) => void
+  /** Whether the templates gallery is open. */
+  templatesOpen: boolean
+  setTemplatesOpen: (open: boolean) => void
   /** Whether the export-image dialog is open. */
   exportOpen: boolean
   setExportOpen: (open: boolean) => void
@@ -36,6 +39,8 @@ export const useUiStore = create<UiStore>()((set) => ({
   helpOpen: false,
   setHelpOpen: (open) => set({ helpOpen: open }),
   confirm: null,
+  templatesOpen: false,
+  setTemplatesOpen: (open) => set({ templatesOpen: open }),
   exportOpen: false,
   setExportOpen: (open) => set({ exportOpen: open }),
   toast: null,

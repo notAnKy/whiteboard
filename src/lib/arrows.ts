@@ -75,30 +75,50 @@ export function outlinePoint(shape: BoxElement, toward: Point, gap = BIND_GAP): 
 }
 
 /**
- * The path of an elbow arrow from `start` to `end`: straight horizontal and vertical pieces. It
- * goes sideways first when the ends are further apart across than up and down, else up/down first.
- * An end attached to a shape leaves from the middle of the side that faces the other end.
+ * The path of an elbow arrow from `start` to `end`: straight horizontal and vertical pieces.
+ * Ends attached to shapes use the shapes' boxes (upright, rotation aside); free ends are points.
+ * - Side by side (overlapping up and down): out of the facing sides, across, and in (a Z shape)
+ * - One above the other (overlapping across): out of the facing top/bottom, down, and in
+ * - Diagonal from each other: an L, out of one side and into the other's top or bottom
+ *   (going sideways first when they're further apart across than up and down)
  */
 export function elbowRoute(start: Point, end: Point, from?: BoxElement, to?: BoxElement, gap = BIND_GAP): Point[] {
-  const startRef = from ? elementCenter(from) : start
-  const endRef = to ? elementCenter(to) : end
-  const dx = endRef.x - startRef.x
-  const dy = endRef.y - startRef.y
-  const sideways = Math.abs(dx) >= Math.abs(dy)
+  const A = from ? getElementBounds(from) : { x: start.x, y: start.y, width: 0, height: 0 }
+  const B = to ? getElementBounds(to) : { x: end.x, y: end.y, width: 0, height: 0 }
+  const ac = { x: A.x + A.width / 2, y: A.y + A.height / 2 }
+  const bc = { x: B.x + B.width / 2, y: B.y + B.height / 2 }
+  const dx = bc.x - ac.x
+  const dy = bc.y - ac.y
+  const overlapX = A.x <= B.x + B.width && B.x <= A.x + A.width
+  const overlapY = A.y <= B.y + B.height && B.y <= A.y + A.height
 
-  // The middle of the facing side of a shape (its upright outline box, rotation aside).
-  const exit = (shape: BoxElement, toward: number): Point => {
-    const box = getElementBounds(shape)
-    const c = elementCenter(shape)
-    if (sideways) return { x: toward > 0 ? box.x + box.width + gap : box.x - gap, y: c.y }
-    return { x: c.x, y: toward > 0 ? box.y + box.height + gap : box.y - gap }
+  // Where a line leaves/enters a box: the middle of its side (toward = +1/-1 for right/left)
+  // or of its top/bottom (toward = +1/-1 for down/up). Free ends stay where they are.
+  const side = (box: typeof A, c: Point, fixed: Point, attached: boolean, toward: number): Point =>
+    attached ? { x: toward > 0 ? box.x + box.width + gap : box.x - gap, y: c.y } : fixed
+  const cap = (box: typeof A, c: Point, fixed: Point, attached: boolean, toward: number): Point =>
+    attached ? { x: c.x, y: toward > 0 ? box.y + box.height + gap : box.y - gap } : fixed
+
+  let points: Point[]
+  if (overlapX && !overlapY) {
+    const s = cap(A, ac, start, !!from, dy)
+    const e = cap(B, bc, end, !!to, -dy)
+    const my = (s.y + e.y) / 2
+    points = [s, { x: s.x, y: my }, { x: e.x, y: my }, e]
+  } else if (overlapY || Math.abs(dx) < 1e-6) {
+    const s = side(A, ac, start, !!from, dx)
+    const e = side(B, bc, end, !!to, -dx)
+    const mx = (s.x + e.x) / 2
+    points = [s, { x: mx, y: s.y }, { x: mx, y: e.y }, e]
+  } else if (Math.abs(dx) >= Math.abs(dy)) {
+    const s = side(A, ac, start, !!from, dx)
+    const e = cap(B, bc, end, !!to, -dy)
+    points = [s, { x: e.x, y: s.y }, e]
+  } else {
+    const s = cap(A, ac, start, !!from, dy)
+    const e = side(B, bc, end, !!to, -dx)
+    points = [s, { x: s.x, y: e.y }, e]
   }
-  const s = from ? exit(from, sideways ? dx : dy) : start
-  const e = to ? exit(to, sideways ? -dx : -dy) : end
-
-  const points = sideways
-    ? [s, { x: (s.x + e.x) / 2, y: s.y }, { x: (s.x + e.x) / 2, y: e.y }, e]
-    : [s, { x: s.x, y: (s.y + e.y) / 2 }, { x: e.x, y: (s.y + e.y) / 2 }, e]
   // Drop repeated points (when the ends already line up, it's one straight piece).
   return points.filter((p, i) => i === 0 || Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y) > 0.01)
 }

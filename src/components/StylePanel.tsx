@@ -185,7 +185,7 @@ export function StylePanel() {
   const opacity = valueOf('opacity')
 
   return (
-    <div className="absolute top-4 left-4 flex max-h-[calc(100%-6rem)] w-[14.5rem] flex-col gap-3 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-3 shadow-sm">
+    <div className="absolute top-4 left-4 flex max-h-[calc(100%-6rem)] w-[15.5rem] flex-col gap-3 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-3 shadow-sm">
       {settings.has('strokeColor') && (
         <Section title={textOnly ? 'Text color' : 'Stroke'}>
           <ColorRow colors={STROKE_COLORS} value={valueOf('strokeColor')} onPick={(c) => set({ strokeColor: c })} />

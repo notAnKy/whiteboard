@@ -1,4 +1,4 @@
-import { FilePlus2, FolderOpen, Image, Keyboard, Menu, Save, Trash2 } from 'lucide-react'
+import { FilePlus2, FolderOpen, Image, Keyboard, LayoutTemplate, Menu, Save, Trash2 } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { clearBoard, openBoardPicker, saveBoard, saveBoardAs } from '../lib/fileActions'
 import { useElementsStore } from '../store/elementsStore'
@@ -98,6 +98,7 @@ export function MainMenu() {
           <MenuItem icon={<FilePlus2 size={16} />} label="Save as…" keys="Ctrl+Shift+S" onClick={pick(() => void saveBoardAs())} />
           <MenuItem icon={<Image size={16} />} label="Export image…" keys="Ctrl+Shift+E" onClick={pick(() => ui.setExportOpen(true))} />
           <div className="my-1 h-px bg-neutral-200" />
+          <MenuItem icon={<LayoutTemplate size={16} />} label="Templates…" onClick={pick(() => ui.setTemplatesOpen(true))} />
           <MenuItem icon={<Trash2 size={16} />} label="Clear board" onClick={pick(clearBoard)} />
           <MenuItem icon={<Keyboard size={16} />} label="Keyboard shortcuts" keys="?" onClick={pick(() => ui.setHelpOpen(true))} />
           <p className="px-2.5 pt-2 pb-1 text-xs leading-snug text-neutral-400">

@@ -4,6 +4,7 @@ import {
   Eraser,
   Hand,
   ImagePlus,
+  LayoutTemplate,
   Lock,
   LockOpen,
   type LucideIcon,
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react'
 import { pickTool } from '../lib/actions'
 import { openImagePicker } from '../lib/images'
+import { useUiStore } from '../store/uiStore'
 import { MoreShapesMenu } from './MoreShapesMenu'
 import type { Tool } from '../lib/tools'
 import { useToolStore } from '../store/toolStore'
@@ -101,6 +103,15 @@ export function Toolbar() {
         onClick={openImagePicker}
       >
         <ImagePlus size={18} strokeWidth={1.75} />
+      </button>
+      <button
+        type="button"
+        className={`${buttonBase} ${idle}`}
+        title="Templates: UML, flowcharts, planning boards and diagram pieces"
+        aria-label="Templates"
+        onClick={() => useUiStore.getState().setTemplatesOpen(true)}
+      >
+        <LayoutTemplate size={18} strokeWidth={1.75} />
       </button>
     </div>
   )

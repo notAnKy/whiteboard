@@ -6,6 +6,7 @@ import { ExportDialog } from './components/ExportDialog'
 import { HistoryControls } from './components/HistoryControls'
 import { MainMenu } from './components/MainMenu'
 import { ShortcutsDialog } from './components/ShortcutsDialog'
+import { TemplatesDialog } from './components/TemplatesDialog'
 import { Toast } from './components/Toast'
 import { StylePanel } from './components/StylePanel'
 import { Toolbar } from './components/Toolbar'
@@ -63,6 +64,13 @@ export default function App() {
           <p className="text-sm">Pick a shape from the toolbar and drag to draw · Double-click to write text</p>
           <p className="text-sm">Paste a screenshot with Ctrl+V or drop images here</p>
           <p className="text-sm">Scroll or Space + drag to move around · Ctrl + scroll to zoom</p>
+          <button
+            type="button"
+            onClick={() => useUiStore.getState().setTemplatesOpen(true)}
+            className="pointer-events-auto mt-3 rounded-lg border border-neutral-200 bg-white px-4 py-2 text-sm font-medium text-neutral-700 shadow-sm hover:border-indigo-300 hover:text-indigo-700"
+          >
+            Start from a template
+          </button>
         </div>
       )}
 
@@ -84,6 +92,7 @@ export default function App() {
       <MainMenu />
       <ShortcutsDialog />
       <ExportDialog />
+      <TemplatesDialog />
       <ConfirmDialog />
       <Toast />
     </main>

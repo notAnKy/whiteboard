@@ -86,7 +86,10 @@ function addAndSelect(elements: BoardElement[]) {
 }
 
 /** Paste elements so they're centered on `screenPoint` (by default, the middle of the window). */
-export function pasteElements(data: ClipboardData, screenPoint: Point = viewportCenter()) {
+export function pasteElements(
+  data: Pick<ClipboardData, 'elements' | 'files'>,
+  screenPoint: Point = viewportCenter(),
+) {
   if (data.elements.length === 0) return
   useFilesStore.getState().addFiles(Object.values(data.files))
   const box = unionBoxes(data.elements.map(getElementBounds))
