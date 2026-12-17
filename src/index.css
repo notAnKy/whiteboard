@@ -1,0 +1,24 @@
+@import 'tailwindcss';
+
+/* The whiteboard fills the whole browser window, with no page scrollbars. */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  background: #ffffff;
+  color: #1e1e1e;
+  /* Stops the browser from selecting text or zooming the page while you draw. */
+  user-select: none;
+  touch-action: none;
+}
