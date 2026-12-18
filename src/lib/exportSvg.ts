@@ -24,7 +24,7 @@ import { actorFigureHeight, FONT_FAMILY, LINE_HEIGHT, labelBox, labelLayout, wra
  * at any size. (PDF export turns this SVG into a PDF.)
  */
 
-/** Space around the drawing, in board pixels (same as PNG export). */
+/** Space around the drawing, in board pixels. */
 const PADDING = 24
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')

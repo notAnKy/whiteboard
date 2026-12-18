@@ -1,9 +1,24 @@
-import { Download, FilePlus2, FolderOpen, Image, Keyboard, LayoutTemplate, Link2, Menu, Save, Trash2 } from 'lucide-react'
+import {
+  Download,
+  FilePlus2,
+  FolderOpen,
+  Image,
+  Keyboard,
+  LayoutTemplate,
+  Link2,
+  Menu,
+  Monitor,
+  Moon,
+  Save,
+  Sun,
+  Trash2,
+} from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { clearBoard, openBoardPicker, saveBoard, saveBoardAs } from '../lib/fileActions'
 import { installApp, useInstallStore } from '../lib/install'
 import { useElementsStore } from '../store/elementsStore'
 import { hasUnsavedChanges, useFileStore } from '../store/fileStore'
+import { type ThemeSetting, useSettingsStore } from '../store/settingsStore'
 import { useUiStore } from '../store/uiStore'
 
 function MenuItem({ icon, label, keys, onClick }: { icon: ReactNode; label: string; keys?: string; onClick: () => void }) {
@@ -18,6 +33,41 @@ function MenuItem({ icon, label, keys, onClick }: { icon: ReactNode; label: stri
       <span className="flex-1">{label}</span>
       {keys && <span className="text-xs text-neutral-400">{keys}</span>}
     </button>
+  )
+}
+
+const THEMES: { id: ThemeSetting; label: string; Icon: typeof Sun }[] = [
+  { id: 'light', label: 'Light', Icon: Sun },
+  { id: 'dark', label: 'Dark', Icon: Moon },
+  { id: 'system', label: 'System', Icon: Monitor },
+]
+
+/** Light, dark, or follow the computer or phone (Alt + Shift + D switches light and dark). */
+function ThemeSwitch() {
+  const theme = useSettingsStore((s) => s.theme)
+  const setTheme = useSettingsStore((s) => s.setTheme)
+  return (
+    <div className="flex items-center justify-between gap-1 px-2.5 py-1.5 text-sm text-neutral-700">
+      <span title="Alt + Shift + D switches light and dark">Theme</span>
+      <div className="flex rounded-md bg-neutral-100 p-0.5" role="radiogroup" aria-label="Theme">
+        {THEMES.map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={theme === id}
+            title={id === 'system' ? 'Same as your computer or phone' : label}
+            onClick={() => setTheme(id)}
+            className={`flex h-7 items-center gap-1 rounded px-1.5 text-xs font-medium ${
+              theme === id ? 'bg-white text-indigo-700 shadow-sm' : 'text-neutral-600 hover:text-neutral-800'
+            }`}
+          >
+            <Icon size={13} />
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -104,6 +154,8 @@ export function MainMenu() {
           <MenuItem icon={<LayoutTemplate size={16} />} label="Templates…" onClick={pick(() => ui.setTemplatesOpen(true))} />
           <MenuItem icon={<Trash2 size={16} />} label="Clear board" onClick={pick(clearBoard)} />
           <MenuItem icon={<Keyboard size={16} />} label="Keyboard shortcuts" keys="?" onClick={pick(() => ui.setHelpOpen(true))} />
+          <div className="my-1 h-px bg-neutral-200" />
+          <ThemeSwitch />
           {canInstall && (
             <MenuItem icon={<Download size={16} />} label="Install app" onClick={pick(() => void installApp())} />
           )}

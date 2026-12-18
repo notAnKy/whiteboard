@@ -22,3 +22,35 @@ body {
   user-select: none;
   touch-action: none;
 }
+
+/*
+ * Dark mode (the "dark" class on <html>): the interface's colors are swapped for dark ones.
+ * Tailwind's color classes read these variables, so every panel, menu and dialog follows.
+ * Drawings are recolored separately, in the canvas (see displayColor in lib/theme.ts).
+ */
+.dark {
+  color-scheme: dark;
+  --color-white: #1c1c1f;
+  --color-neutral-50: #232327;
+  --color-neutral-100: #2b2b30;
+  --color-neutral-200: #3a3a41;
+  --color-neutral-300: #4b4b53;
+  --color-neutral-400: #8b8b94;
+  --color-neutral-500: #a3a3ab;
+  --color-neutral-600: #c3c3ca;
+  --color-neutral-700: #dadadf;
+  --color-neutral-800: #ededf1;
+  --color-indigo-50: #25254a;
+  --color-indigo-100: #31306a;
+  --color-indigo-200: #3e3c86;
+  --color-indigo-300: #5552b0;
+  --color-indigo-700: #c9caff;
+  --color-amber-50: #3b2c10;
+  --color-amber-600: #fbbf24;
+  --color-amber-800: #fde68a;
+}
+
+.dark body {
+  background: #1c1c1f;
+  color: #ededf1;
+}

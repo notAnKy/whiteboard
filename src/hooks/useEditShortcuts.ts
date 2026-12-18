@@ -14,6 +14,7 @@ import { useElementsStore } from '../store/elementsStore'
 import { useSettingsStore } from '../store/settingsStore'
 import { redo, undo } from '../store/historyStore'
 import { useUiStore } from '../store/uiStore'
+import { toggleTheme } from '../lib/theme'
 
 /** Ctrl + Shift + arrow key: line up the selection on that side. */
 const ALIGN_KEYS: Record<string, Alignment> = {
@@ -53,6 +54,7 @@ function zoomToElements(elements: BoardElement[], maxZoom: number) {
  * - Ctrl + Shift + arrow key: align the selection left, right, top or bottom
  * - Ctrl + arrow key: add a connected shape on that side of the selected shape (quick connect)
  * - Ctrl + ': snap to the grid on/off
+ * - Alt + Shift + D: dark mode on/off
  * - Ctrl + ] / Ctrl + [: bring forward / send backward (with Shift: to the front / back)
  * - Shift + 1: zoom to fit everything. Shift + 2: zoom to the selection
  * - Arrow keys: nudge the selection 1px (Shift: 10px; one grid step when snapping to the grid)
@@ -116,6 +118,11 @@ export function useEditShortcuts() {
           const up = e.code === 'BracketRight'
           store.reorderSelected(e.shiftKey ? (up ? 'front' : 'back') : up ? 'forward' : 'backward')
         }
+        return
+      }
+      if (e.altKey && e.shiftKey && e.code === 'KeyD') {
+        e.preventDefault()
+        toggleTheme()
         return
       }
       if (e.altKey) return

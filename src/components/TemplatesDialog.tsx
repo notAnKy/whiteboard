@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Layer, Stage } from 'react-konva'
 import { getElementBounds, unionBoxes } from '../lib/elements'
 import { insertTemplate, type Template, TEMPLATE_CATEGORIES, type TemplateCategory, TEMPLATES, templateElements } from '../lib/templates'
+import { useDarkMode } from '../lib/theme'
 import { useUiStore } from '../store/uiStore'
 import { ElementShape } from './ElementShape'
 
@@ -12,6 +13,7 @@ const PREVIEW_PAD = 12
 
 /** The template drawn small, with the same drawing code as the board, so it looks exactly like what you get. */
 function TemplatePreview({ template }: { template: Template }) {
+  const dark = useDarkMode()
   const elements = templateElements(template)
   const box = unionBoxes(elements.map(getElementBounds))
   if (!box) return null
@@ -28,7 +30,7 @@ function TemplatePreview({ template }: { template: Template }) {
     >
       <Layer listening={false}>
         {elements.map((el) => (
-          <ElementShape key={el.id} element={el} hitStrokeWidth={0} editing={false} faded={false} />
+          <ElementShape key={el.id} element={el} hitStrokeWidth={0} editing={false} faded={false} dark={dark} />
         ))}
       </Layer>
     </Stage>

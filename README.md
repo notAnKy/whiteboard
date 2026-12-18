@@ -37,6 +37,7 @@ An infinite whiteboard that runs in the browser. Sketch ideas, draw flowcharts a
 - Share a link that opens a copy of the board: the board travels inside the link, so nothing is stored on a server
 
 **Anywhere**
+- Light and dark mode, or follow your computer (your colors are kept; only how they're shown changes)
 - Works with mouse, trackpad, pen and touch: two fingers pan and pinch to zoom
 - Install it as an app from Chrome or Edge (menu → Install app, or the install icon in the address bar); it then opens in its own window, works offline and opens `.board` files
 

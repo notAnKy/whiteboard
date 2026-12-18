@@ -76,7 +76,7 @@ function ShareContent() {
             <button
               type="button"
               onClick={copy}
-              className="flex shrink-0 items-center gap-1.5 rounded-md bg-indigo-500 px-3 text-sm font-medium text-white hover:bg-indigo-600"
+              className="flex shrink-0 items-center gap-1.5 rounded-md bg-indigo-500 px-3 text-sm font-medium text-[white] hover:bg-indigo-600"
             >
               {copied ? <Check size={15} /> : <Copy size={15} />}
               {copied ? 'Copied' : 'Copy link'}

@@ -19,6 +19,7 @@ import { useToolShortcuts } from './hooks/useToolShortcuts'
 import { loadSavedBoard, startAutosave } from './lib/autosave'
 import { openLaunchedFiles } from './lib/fileActions'
 import { listenForSharedLinks } from './lib/shareLink'
+import { BOARD_BACKGROUND, useDarkMode } from './lib/theme'
 import { useElementsStore } from './store/elementsStore'
 import { startHistory } from './store/historyStore'
 import { useUiStore } from './store/uiStore'
@@ -30,6 +31,13 @@ export default function App() {
   useDocumentTitle()
   const isEmpty = useElementsStore((s) => s.elements.length === 0)
   const [ready, setReady] = useState(false)
+  const dark = useDarkMode()
+
+  // Dark mode: the "dark" class switches the interface's colors (index.css), and the browser's own bars follow.
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark)
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? BOARD_BACKGROUND.dark : BOARD_BACKGROUND.light)
+  }, [dark])
 
   // Put back the board saved in this browser, then start recording undo steps and saving changes.
   useEffect(() => {

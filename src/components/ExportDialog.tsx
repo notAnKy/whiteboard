@@ -24,7 +24,7 @@ function ActionButton({ primary, onClick, children }: { primary?: boolean; onCli
       type="button"
       onClick={onClick}
       className={`flex h-9 flex-1 items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors ${
-        primary ? 'bg-indigo-500 text-white hover:bg-indigo-600' : 'border border-neutral-200 text-neutral-700 hover:bg-neutral-100'
+        primary ? 'bg-indigo-500 text-[white] hover:bg-indigo-600' : 'border border-neutral-200 text-neutral-700 hover:bg-neutral-100'
       }`}
     >
       {children}
@@ -54,12 +54,9 @@ function ExportContent() {
   const [busy, setBusy] = useState(false)
 
   const options = { background, onlySelected: onlySelected && hasSelection, scale }
-  // The preview: the PNG picture, or (for SVG and PDF) the SVG itself, so it shows exactly what you get.
-  const vector = format === 'png' ? null : boardToSvg(options)
-  const preview =
-    format === 'png'
-      ? (renderToCanvas({ ...options, scale: 1 })?.toDataURL() ?? null)
-      : vector && `data:image/svg+xml;charset=utf-8,${encodeURIComponent(vector.svg)}`
+  // All three formats are made from this SVG, so the preview shows exactly what you get.
+  const vector = boardToSvg(options)
+  const preview = vector && `data:image/svg+xml;charset=utf-8,${encodeURIComponent(vector.svg)}`
 
   const done = (message: string) => {
     setOpen(false)
@@ -68,7 +65,7 @@ function ExportContent() {
 
   const download = async () => {
     if (format === 'png') {
-      const canvas = renderToCanvas(options)
+      const canvas = await renderToCanvas(options)
       if (!canvas) return
       downloadBlob(await canvasToPng(canvas), datedName('.png'))
       return done('Picture saved to your downloads')
@@ -96,9 +93,12 @@ function ExportContent() {
         await navigator.clipboard.writeText(vector.svg)
         return done('SVG code copied: paste it into a design tool or an HTML page')
       }
-      const canvas = renderToCanvas(options)
-      if (!canvas) return
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': canvasToPng(canvas) })])
+      // The picture is handed over as a promise, so Safari still counts the copy as part of the click.
+      const png = renderToCanvas(options).then((canvas) => {
+        if (!canvas) throw new Error('Nothing to copy')
+        return canvasToPng(canvas)
+      })
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
       done('Picture copied: paste it anywhere with Ctrl+V')
     } catch {
       showToast("Couldn't copy here. Use Download instead.")

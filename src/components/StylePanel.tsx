@@ -21,6 +21,7 @@ import type { FillStyle, Roughness, StrokeStyle } from '../lib/elements'
 import { alignSelection, canAlign, canDistribute, distributeSelection } from '../lib/align'
 import { canGroup, canUngroup, groupSelection, ungroupSelection } from '../lib/groups'
 import { MULTIPLICITIES } from '../lib/lineLabels'
+import { displayColor, useDarkMode } from '../lib/theme'
 import { applyStyle, type ElementKind, setLineLabel, settingOf, settingsFor, type StyleKey, type StylePatch, toolKind } from '../lib/style'
 import { ArrowheadPicker } from './ArrowheadPicker'
 import { useElementsStore } from '../store/elementsStore'
@@ -85,6 +86,8 @@ const RAINBOW = 'conic-gradient(#e5484d, #f76b15, #ffd60a, #30a46c, #3e63dd, #8e
 const NO_COLOR = 'linear-gradient(to top right, #fff calc(50% - 1px), #e5484d, #fff calc(50% + 1px))'
 
 function Swatch({ color, active, onClick }: { color: string; active: boolean; onClick: () => void }) {
+  // In dark mode a swatch shows the color as it looks on the board.
+  const dark = useDarkMode()
   const title = color === 'transparent' ? 'None' : color
   return (
     <button
@@ -95,13 +98,14 @@ function Swatch({ color, active, onClick }: { color: string; active: boolean; on
       onMouseDown={keepFocus}
       onClick={onClick}
       className={`h-6 w-6 rounded-md border border-neutral-300 ${active ? 'ring-2 ring-indigo-500 ring-offset-1' : ''}`}
-      style={{ background: color === 'transparent' ? NO_COLOR : color }}
+      style={{ background: color === 'transparent' ? NO_COLOR : displayColor(color, dark) }}
     />
   )
 }
 
 /** Palette swatches plus a color picker for any other color. */
 function ColorRow({ colors, value, onPick }: { colors: string[]; value: string | undefined; onPick: (c: string) => void }) {
+  const dark = useDarkMode()
   const custom = value !== undefined && !colors.includes(value)
   return (
     <>
@@ -112,7 +116,7 @@ function ColorRow({ colors, value, onPick }: { colors: string[]; value: string |
       <label
         title="Pick any color"
         className={`relative h-6 w-6 cursor-pointer rounded-md border border-neutral-300 ${custom ? 'ring-2 ring-indigo-500 ring-offset-1' : ''}`}
-        style={{ background: custom ? value : RAINBOW }}
+        style={{ background: custom && value ? displayColor(value, dark) : RAINBOW }}
       >
         <input
           type="color"

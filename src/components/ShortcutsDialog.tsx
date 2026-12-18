@@ -80,6 +80,7 @@ const SECTIONS: { title: string; items: Shortcut[] }[] = [
       ['Ctrl + = / - / 0', 'Zoom in / out / 100%'],
       ['Shift + 1', 'Zoom to fit everything'],
       ['Shift + 2', 'Zoom to the selection'],
+      ['Alt + Shift + D', 'Dark mode on / off'],
       ['?', 'Show this list'],
     ],
   },

@@ -16,6 +16,7 @@ import { arrowParts } from '../lib/arrowheads'
 import { CORNER_RADIUS, dashFor, type SketchPath, sketchArrowhead, sketchLine, sketchShape } from '../lib/sketch'
 import { LABEL_SLOTS, labelBox as lineLabelBox, type LabelSlot } from '../lib/lineLabels'
 import { isPathShape, shapePath } from '../lib/shapes'
+import { dimColor, displayColor } from '../lib/theme'
 import { type Cell, CELL_PADDING, cellBox, cellFontStyle, HEADER_FILL } from '../lib/tables'
 import { freedrawOutline, penSize } from '../lib/freehand'
 import { actorFigureHeight, FONT_FAMILY, LINE_HEIGHT, labelBox, labelLayout } from '../lib/text'
@@ -35,6 +36,18 @@ type Props = {
   editingCell?: Cell | null
   /** For a line or arrow being edited: the label open in the text editor, hidden meanwhile. */
   editingLabel?: LabelSlot | null
+  /** Dark mode: draw in adjusted colors (pictures are left as they are). */
+  dark?: boolean
+}
+
+/**
+ * A copy of the element with its colors adjusted for dark mode (see displayColor). Pictures keep
+ * theirs, and sticky notes stay paper-colored (a little dimmer) with their dark writing.
+ */
+function inDarkColors(element: BoardElement): BoardElement {
+  if (element.type === 'image') return element
+  if (element.type === 'sticky') return { ...element, fillColor: dimColor(element.fillColor) }
+  return { ...element, strokeColor: displayColor(element.strokeColor, true), fillColor: displayColor(element.fillColor, true) }
 }
 
 /** The pieces of a hand-drawn element. They only show; clicks go to the plain shape underneath. */
@@ -226,7 +239,7 @@ function ImageShape({ element }: { element: ImageElement }) {
 }
 
 /** A table: background, shaded header row, each cell's text, then the grid lines on top. */
-function TableShape({ element, editingCell }: { element: TableElement; editingCell: Cell | null }) {
+function TableShape({ element, editingCell, dark }: { element: TableElement; editingCell: Cell | null; dark: boolean }) {
   const { width: w, height: h, columns, rows, strokeColor, strokeWidth } = element
   const filled = element.fillColor !== 'transparent'
   const line = { stroke: strokeColor, strokeWidth, listening: false, perfectDrawEnabled: false }
@@ -275,7 +288,7 @@ function TableShape({ element, editingCell }: { element: TableElement; editingCe
     <>
       {/* The whole table is clickable, even with no background color. */}
       <Rect width={w} height={h} fill={filled ? element.fillColor : 'rgba(0,0,0,0)'} perfectDrawEnabled={false} />
-      {element.headerRow && <Rect width={w} height={rows[0]} fill={HEADER_FILL} listening={false} />}
+      {element.headerRow && <Rect width={w} height={rows[0]} fill={displayColor(HEADER_FILL, dark)} listening={false} />}
       {texts}
       {lines}
       <Rect width={w} height={h} {...line} cornerRadius={2} />
@@ -306,13 +319,16 @@ function boxGroupProps(element: BoxElement) {
  * others don't redraw.
  */
 export const ElementShape = memo(function ElementShape({
-  element,
+  element: stored,
   hitStrokeWidth,
   editing,
   faded,
   editingCell = null,
   editingLabel = null,
+  dark = false,
 }: Props) {
+  // In dark mode the element is drawn in adjusted colors; the stored colors don't change.
+  const element = useMemo(() => (dark ? inDarkColors(stored) : stored), [stored, dark])
   // The element's own opacity, and much fainter while the eraser is over it.
   const opacity = element.opacity * (faded ? 0.25 : 1)
 
@@ -343,7 +359,7 @@ export const ElementShape = memo(function ElementShape({
   if (element.type === 'table') {
     return (
       <Group {...boxGroupProps(element)} opacity={opacity}>
-        <TableShape element={element} editingCell={editingCell} />
+        <TableShape element={element} editingCell={editingCell} dark={dark} />
       </Group>
     )
   }

@@ -1,17 +1,5 @@
-import type Konva from 'konva'
-import { useCameraStore } from '../store/cameraStore'
-import { useElementsStore } from '../store/elementsStore'
-import { worldToScreen } from './camera'
-import { getElementBounds, unionBoxes } from './elements'
+import { boardToSvg } from './exportSvg'
 
-/** The board's Konva stage, set by Canvas, so pictures can be made from it. */
-let boardStage: Konva.Stage | null = null
-export function setBoardStage(stage: Konva.Stage | null) {
-  boardStage = stage
-}
-
-/** Space around the drawing in an exported picture, in board pixels. */
-const PADDING = 24
 /** Browsers can't make huge canvases; the picture is scaled down to stay within this many pixels a side. */
 const MAX_SIDE = 8192
 
@@ -25,51 +13,28 @@ export type ExportOptions = {
 }
 
 /**
- * Draw the board (or the selection) into a canvas, cropped to the drawing, without the dot grid
- * or selection handles. Null if there's nothing to draw.
+ * Draw the board (or the selection) into a canvas, cropped to the drawing. Made from the same SVG
+ * as SVG and PDF export, so all three match and always use the board's own colors (in dark mode too).
+ * Null if there's nothing to draw.
  */
-export function renderToCanvas({ background, onlySelected, scale }: ExportOptions): HTMLCanvasElement | null {
-  const layer = boardStage?.findOne<Konva.Layer>('.elements-layer')
-  if (!layer) return null
-  const { elements, selectedIds } = useElementsStore.getState()
-  const included = onlySelected ? elements.filter((el) => selectedIds.includes(el.id)) : elements
-  const box = unionBoxes(included.map(getElementBounds))
-  if (!box) return null
+export async function renderToCanvas({ background, onlySelected, scale }: ExportOptions): Promise<HTMLCanvasElement | null> {
+  const vector = boardToSvg({ background, onlySelected })
+  if (!vector) return null
+  const pixels = Math.min(scale, MAX_SIDE / Math.max(vector.width, vector.height))
 
-  const camera = useCameraStore.getState().camera
-  const width = box.width + PADDING * 2
-  const height = box.height + PADDING * 2
-  const pixels = Math.min(scale, MAX_SIDE / Math.max(width, height))
-  const topLeft = worldToScreen(camera, { x: box.x - PADDING, y: box.y - PADDING })
-
-  // Hide what's left out for a moment (the canvas on screen isn't redrawn in between).
-  const keep = new Set(included.map((el) => el.id))
-  const hidden = layer.find('.element').filter((node) => !keep.has(node.id()) && node.visible())
-  for (const node of hidden) node.visible(false)
-  let drawing: HTMLCanvasElement
+  const url = URL.createObjectURL(new Blob([vector.svg], { type: 'image/svg+xml' }))
   try {
-    // The layer is drawn at the camera's zoom; pixelRatio turns that into `pixels` per board pixel.
-    drawing = layer.toCanvas({
-      x: topLeft.x,
-      y: topLeft.y,
-      width: width * camera.zoom,
-      height: height * camera.zoom,
-      pixelRatio: pixels / camera.zoom,
-    })
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(vector.width * pixels))
+    canvas.height = Math.max(1, Math.round(vector.height * pixels))
+    canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height)
+    return canvas
   } finally {
-    for (const node of hidden) node.visible(true)
+    URL.revokeObjectURL(url)
   }
-
-  if (!background) return drawing
-  const out = document.createElement('canvas')
-  out.width = drawing.width
-  out.height = drawing.height
-  const ctx = out.getContext('2d')
-  if (!ctx) return drawing
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(0, 0, out.width, out.height)
-  ctx.drawImage(drawing, 0, 0)
-  return out
 }
 
 export function canvasToPng(canvas: HTMLCanvasElement): Promise<Blob> {

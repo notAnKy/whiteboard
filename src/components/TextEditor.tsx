@@ -15,6 +15,7 @@ import {
 import { FONT_FAMILY, LINE_HEIGHT, labelBox, labelLayout, measureText, minHeightForLabel } from '../lib/text'
 import { useCameraStore } from '../store/cameraStore'
 import { useElementsStore } from '../store/elementsStore'
+import { displayColor, useDarkMode } from '../lib/theme'
 import { useUiStore } from '../store/uiStore'
 
 /** What the editor shows, and where, for the element being edited. */
@@ -48,6 +49,7 @@ export function TextEditor() {
   const editingLabel = useElementsStore((s) => s.editingLabel)
   const element = useElementsStore((s) => s.elements.find((el) => el.id === s.editingId))
   const camera = useCameraStore((s) => s.camera)
+  const dark = useDarkMode()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const cellRow = editingCell?.row
   const cellCol = editingCell?.col
@@ -203,11 +205,11 @@ export function TextEditor() {
           fontWeight: spec.bold ? 700 : 400,
           lineHeight: LINE_HEIGHT,
           fontFamily: FONT_FAMILY,
-          color: element.strokeColor,
+          color: displayColor(element.strokeColor, dark && element.type !== 'sticky'),
           textAlign: spec.align,
           whiteSpace: spec.wrap ? 'pre-wrap' : 'pre',
           overflowWrap: 'break-word',
-          caretColor: element.strokeColor,
+          caretColor: displayColor(element.strokeColor, dark && element.type !== 'sticky'),
         }}
       />
     </div>

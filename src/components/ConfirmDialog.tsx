@@ -41,7 +41,7 @@ export function ConfirmDialog() {
             ref={confirmRef}
             type="button"
             onClick={() => confirm.resolve(true)}
-            className="h-9 rounded-md bg-indigo-500 px-4 text-sm font-medium text-white hover:bg-indigo-600"
+            className="h-9 rounded-md bg-indigo-500 px-4 text-sm font-medium text-[white] hover:bg-indigo-600"
           >
             {confirm.confirmLabel}
           </button>

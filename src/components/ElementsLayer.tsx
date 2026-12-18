@@ -1,5 +1,6 @@
 import { Layer } from 'react-konva'
 import { useElementsStore } from '../store/elementsStore'
+import { useDarkMode } from '../lib/theme'
 import { useUiStore } from '../store/uiStore'
 import { ElementShape } from './ElementShape'
 
@@ -16,6 +17,7 @@ export function ElementsLayer({ zoom }: { zoom: number }) {
   const editingId = useElementsStore((s) => s.editingId)
   const editingCell = useElementsStore((s) => s.editingCell)
   const editingLabel = useElementsStore((s) => s.editingLabel)
+  const dark = useDarkMode()
   const erasingIds = useUiStore((s) => s.erasingIds)
 
   return (
@@ -28,6 +30,7 @@ export function ElementsLayer({ zoom }: { zoom: number }) {
           editing={element.id === editingId}
           editingCell={element.id === editingId ? editingCell : null}
           editingLabel={element.id === editingId ? editingLabel : null}
+          dark={dark}
           faded={erasingIds.includes(element.id)}
         />
       ))}
