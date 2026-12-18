@@ -54,3 +54,37 @@ export function snapToShapes(box: Box, targets: Box[], distance: number): { dx: 
   }
   return { dx, dy, guides }
 }
+
+/**
+ * Line up a single point (a corner or edge being dragged while resizing or drawing) with other
+ * boxes' edges and centers, if any is within `distance` (board pixels), separately across and
+ * up-and-down. `axes` says which way the point may move (a side handle only moves one way).
+ * Returns the point and a guide from each box it lines up with to the point.
+ */
+export function snapPointToShapes(
+  point: { x: number; y: number },
+  targets: Box[],
+  distance: number,
+  axes: { x: boolean; y: boolean } = { x: true, y: true },
+): { x: number; y: number; guides: Guide[] } {
+  const out = { ...point }
+  const guides: Guide[] = []
+  for (const axis of ['x', 'y'] as const) {
+    if (!axes[axis]) continue
+    const value = point[axis]
+    let best: number | null = null
+    for (const target of targets) {
+      for (const s of stops(target, axis)) {
+        if (Math.abs(s - value) <= distance && (best === null || Math.abs(s - value) < Math.abs(best - value))) best = s
+      }
+    }
+    if (best === null) continue
+    out[axis] = best
+    const at = best
+    const lined = targets.filter((t) => stops(t, axis).some((s) => Math.abs(s - at) < 0.5))
+    const other = axis === 'x' ? point.y : point.x
+    const across = [other, ...lined.flatMap((b) => (axis === 'x' ? [b.y, b.y + b.height] : [b.x, b.x + b.width]))]
+    guides.push({ axis, at, from: Math.min(...across), to: Math.max(...across) })
+  }
+  return { ...out, guides }
+}

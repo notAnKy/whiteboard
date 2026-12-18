@@ -3,6 +3,7 @@ import type { KonvaEventObject } from 'konva/lib/Node'
 import { useEffect, useRef, useState } from 'react'
 import { Circle, Group, Layer, Line, Rect, Transformer } from 'react-konva'
 import { bendThrough, draggableSegments, findBindTarget } from '../lib/arrows'
+import { GUIDE_DISTANCE, guideTargets, snapPointToShapes } from '../lib/smartGuides'
 import {
   type ArrowElement,
   type BoardElement,
@@ -401,6 +402,8 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
   const transformerRef = useRef<Konva.Transformer>(null)
   /** True while a resize/rotate drag is in progress. */
   const transformingRef = useRef(false)
+  /** While resizing: the boxes of everything else, to line edges up with (worked out once per resize). */
+  const resizeTargetsRef = useRef<Box[] | null>(null)
 
   const selected = elements.filter((el) => selectedIds.includes(el.id))
   const singleLinear: LinearElement | null = selected.length === 1 && isLinear(selected[0]) ? selected[0] : null
@@ -449,6 +452,8 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
 
   const onTransformEnd = () => {
     transformingRef.current = false
+    resizeTargetsRef.current = null
+    useUiStore.getState().setGuides([])
     const transformer = transformerRef.current
     if (!transformer) return
     const byId = new Map(elements.map((el) => [el.id, el]))
@@ -520,11 +525,29 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
           Math.abs(newBox.width) < MIN_SIZE || Math.abs(newBox.height) < MIN_SIZE ? oldBox : newBox
         }
         // When snapping, a dragged resize handle lands on the grid (positions here are on screen).
-        anchorDragBoundFunc={(_old, pos) => {
-          if (!snapEnabled()) return pos
+        // Otherwise the edge it moves lines up with other shapes' edges and centers, with guides (Ctrl: freely).
+        anchorDragBoundFunc={(_old, pos, evt) => {
           const { camera } = useCameraStore.getState()
-          const snap = (screen: number, offset: number) => snapValue((screen - offset) / camera.zoom) * camera.zoom + offset
-          return { x: snap(pos.x, camera.x), y: snap(pos.y, camera.y) }
+          if (snapEnabled()) {
+            const snap = (screen: number, offset: number) => snapValue((screen - offset) / camera.zoom) * camera.zoom + offset
+            return { x: snap(pos.x, camera.x), y: snap(pos.y, camera.y) }
+          }
+          const anchor = transformerRef.current?.getActiveAnchor() ?? ''
+          // Turned shapes' edges aren't upright, so they don't line up this way.
+          const turned = selected.some((el) => isBox(el) && el.rotation % 360 !== 0)
+          if (anchor === 'rotater' || evt?.ctrlKey || evt?.metaKey || turned) {
+            useUiStore.getState().setGuides([])
+            return pos
+          }
+          // A handle's position is right on the edge it moves (its padding only shifts how it's drawn).
+          // Side handles move one way only.
+          const movesX = anchor.includes('left') || anchor.includes('right')
+          const movesY = anchor.startsWith('top') || anchor.startsWith('bottom')
+          const edge = { x: (pos.x - camera.x) / camera.zoom, y: (pos.y - camera.y) / camera.zoom }
+          resizeTargetsRef.current ??= guideTargets(elements, new Set(selectedIds))
+          const snapped = snapPointToShapes(edge, resizeTargetsRef.current, GUIDE_DISTANCE / camera.zoom, { x: movesX, y: movesY })
+          useUiStore.getState().setGuides(snapped.guides)
+          return { x: snapped.x * camera.zoom + camera.x, y: snapped.y * camera.zoom + camera.y }
         }}
         onTransform={onTransform}
         onTransformEnd={onTransformEnd}

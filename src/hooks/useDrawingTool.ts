@@ -3,9 +3,11 @@ import { type PointerEvent, useRef } from 'react'
 import { findBindTarget } from '../lib/arrows'
 import { type Point, screenToWorld } from '../lib/camera'
 import { localPoint } from '../lib/dom'
-import { snapPoint } from '../lib/grid'
+import { snapEnabled, snapPoint } from '../lib/grid'
+import { GUIDE_DISTANCE, guideTargets, snapPointToShapes } from '../lib/smartGuides'
 import {
   type BoardElement,
+  type Box,
   boxFromDrag,
   FRAME_COLOR,
   FRAME_FONT_SIZE,
@@ -50,6 +52,25 @@ type Drawing = {
   /** For the pen: the points so far, measured from `start`, and pen pressures (null for mouse/touch). */
   points: number[]
   pressures: number[] | null
+  /** The boxes of what was already on the board, to line the new shape's corners up with (see smartGuides). */
+  targets: Box[]
+}
+
+/**
+ * Where a corner of a shape being drawn goes: the pointer, on the grid when snapping to the grid,
+ * or else lined up with other shapes' edges and centers (with guides). Not for lines, arrows and
+ * the pen, and not while Ctrl is held.
+ */
+function cornerPoint(e: PointerEvent<HTMLElement>, tool: DrawingTool, targets: Box[]): Point {
+  const p = drawPoint(e, tool)
+  const lines = tool === 'pen' || tool === 'line' || tool === 'arrow'
+  if (lines || snapEnabled() || e.ctrlKey || e.metaKey) {
+    useUiStore.getState().setGuides([])
+    return p
+  }
+  const snapped = snapPointToShapes(p, targets, GUIDE_DISTANCE / useCameraStore.getState().camera.zoom)
+  useUiStore.getState().setGuides(snapped.guides)
+  return { x: snapped.x, y: snapped.y }
 }
 
 function pointerToWorld(e: PointerEvent<HTMLElement>): Point {
@@ -143,8 +164,9 @@ export function useDrawingTool() {
     const { tool } = useToolStore.getState()
     if (!isDrawingTool(tool)) return
 
-    const start = drawPoint(e, tool)
     const store = useElementsStore.getState()
+    const targets = guideTargets(store.elements, new Set())
+    const start = cornerPoint(e, tool, targets)
     const startBind =
       tool === 'arrow' && !e.ctrlKey
         ? findBindTarget(store.elements, start, [], useCameraStore.getState().camera.zoom)
@@ -166,6 +188,7 @@ export function useDrawingTool() {
       startBindId: startBind?.id,
       points: [0, 0],
       pressures,
+      targets,
     }
   }
 
@@ -189,7 +212,7 @@ export function useDrawingTool() {
   const onPointerMove = (e: PointerEvent<HTMLElement>) => {
     const drawing = drawingRef.current
     if (!drawing || drawing.pointerId !== e.pointerId) return
-    const point = drawPoint(e, drawing.tool)
+    const point = cornerPoint(e, drawing.tool, drawing.targets)
     drawing.current = point
     const store = useElementsStore.getState()
 
@@ -235,6 +258,7 @@ export function useDrawingTool() {
     if (!drawing || drawing.pointerId !== e.pointerId) return
     drawingRef.current = null
     useUiStore.getState().setBindTarget(null)
+    useUiStore.getState().setGuides([])
     useElementsStore.getState().removeElement(drawing.id)
   }
 
@@ -243,6 +267,7 @@ export function useDrawingTool() {
     if (!drawing || drawing.pointerId !== e.pointerId) return
     drawingRef.current = null
     useUiStore.getState().setBindTarget(null)
+    useUiStore.getState().setGuides([])
     // Pen strokes are kept even if tiny (a click makes a dot), and the pen stays picked for the next stroke.
     if (drawing.tool === 'pen') return
 

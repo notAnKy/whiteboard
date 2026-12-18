@@ -21,7 +21,7 @@ An infinite whiteboard that runs in the browser. Sketch ideas, draw flowcharts a
 - Select, move, resize and rotate; group with Ctrl+G
 - Style panel: colors, fills, line width, dashed and dotted lines, font size, opacity, and a clean or hand-drawn look
 - Align and distribute, snap to grid, layer order
-- Shapes line up with each other as you drag them, with guide lines along matching edges and centers (hold Ctrl to move freely)
+- Shapes line up with each other as you move, resize or draw them, with guide lines along matching edges and centers (hold Ctrl to go freely)
 - Undo and redo, copy and paste (also between tabs), duplicate
 - Tables with cell editing, Tab to move between cells, and resizable rows and columns
 
