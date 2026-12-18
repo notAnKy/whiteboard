@@ -2,10 +2,10 @@ import type { PathShapeType } from './elements'
 
 /** Tools that make an element by dragging. */
 export type DrawingTool = 'rectangle' | 'diamond' | 'ellipse' | 'sticky' | 'table' | 'arrow' | 'line' | 'pen' | 'frame' | PathShapeType
-export type Tool = 'hand' | 'select' | 'text' | 'eraser' | DrawingTool
+export type Tool = 'hand' | 'select' | 'text' | 'eraser' | 'laser' | DrawingTool
 
 export function isDrawingTool(tool: Tool): tool is DrawingTool {
-  return tool !== 'hand' && tool !== 'select' && tool !== 'text' && tool !== 'eraser'
+  return tool !== 'hand' && tool !== 'select' && tool !== 'text' && tool !== 'eraser' && tool !== 'laser'
 }
 
 /** Single-key shortcuts that pick a tool (lowercase keys). */
@@ -32,5 +32,6 @@ export const TOOL_SHORTCUTS: Record<string, Tool> = {
   p: 'pen',
   '9': 'pen',
   e: 'eraser',
+  k: 'laser',
   '0': 'eraser',
 }

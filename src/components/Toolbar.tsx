@@ -5,6 +5,7 @@ import {
   Frame,
   Hand,
   ImagePlus,
+  Laser,
   LayoutTemplate,
   Lock,
   LockOpen,
@@ -49,6 +50,7 @@ const TOOL_BUTTONS: ToolButton[] = [
   { tool: 'frame', label: 'Frame (a named area: slides, or several diagrams on one board)', keys: 'F', Icon: Frame },
   { tool: 'pen', label: 'Pen', keys: 'P or 9', number: 9, Icon: Pencil },
   { tool: 'eraser', label: 'Eraser', keys: 'E or 0', number: 0, Icon: Eraser },
+  { tool: 'laser', label: 'Laser pointer (a fading red trail, for presenting)', keys: 'K', Icon: Laser },
 ]
 
 const buttonBase = 'relative flex h-9 w-9 items-center justify-center rounded-md transition-colors'

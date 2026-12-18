@@ -19,6 +19,7 @@ const SECTIONS: { title: string; items: Shortcut[] }[] = [
       ['B', 'Table'],
       ['P or 9', 'Pen'],
       ['E or 0', 'Eraser'],
+      ['K', 'Laser pointer: a fading red trail, for presenting'],
       ['I', 'Add an image'],
       ['Q', 'Keep the tool after drawing'],
       ['Esc', 'Back to Select'],

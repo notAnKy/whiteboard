@@ -12,7 +12,7 @@ import { isDrawingTool, type Tool } from './tools'
 /** Pick a tool from the toolbar or keyboard. Picking a tool that makes things drops the current selection. */
 export function pickTool(tool: Tool) {
   useToolStore.getState().setTool(tool)
-  if (isDrawingTool(tool) || tool === 'text' || tool === 'eraser') useElementsStore.getState().clearSelection()
+  if (isDrawingTool(tool) || tool === 'text' || tool === 'eraser' || tool === 'laser') useElementsStore.getState().clearSelection()
 }
 
 /** Make an empty text element with its first line centered on `point`, and start typing into it. */

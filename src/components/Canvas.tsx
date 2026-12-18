@@ -5,6 +5,7 @@ import { useCameraControls } from '../hooks/useCameraControls'
 import { useDrawingTool } from '../hooks/useDrawingTool'
 import { useEraserTool } from '../hooks/useEraserTool'
 import { useImageInput } from '../hooks/useImageInput'
+import { useLaserTool } from '../hooks/useLaserTool'
 import { useSelectTool } from '../hooks/useSelectTool'
 import { useTextTool } from '../hooks/useTextTool'
 import { useWindowSize } from '../hooks/useWindowSize'
@@ -17,6 +18,7 @@ import { useCameraStore } from '../store/cameraStore'
 import { useToolStore } from '../store/toolStore'
 import { ElementsLayer } from './ElementsLayer'
 import { GridBackground } from './GridBackground'
+import { LaserOverlay } from './LaserOverlay'
 import { SelectionOverlay } from './SelectionOverlay'
 import { TableBar } from './TableBar'
 import { TextEditor } from './TextEditor'
@@ -44,6 +46,7 @@ export function Canvas() {
   const textTool = useTextTool(stageRef)
   const eraserTool = useEraserTool(stageRef)
   const imageInput = useImageInput(containerRef)
+  const laserTool = useLaserTool()
 
   const toolCursor = isDrawingTool(tool)
     ? 'crosshair'
@@ -51,6 +54,8 @@ export function Canvas() {
       ? 'text'
       : tool === 'eraser'
         ? ERASER_CURSOR
+        : tool === 'laser'
+          ? 'none' // the laser draws its own red dot
         : tool === 'select'
           ? selectTool.cursor
           : null
@@ -63,23 +68,28 @@ export function Canvas() {
       selectTool.onPointerDown(e)
       textTool.onPointerDown(e)
       eraserTool.onPointerDown(e)
+      laserTool.onPointerDown(e)
     },
     onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
       drawingTool.onPointerMove(e)
       selectTool.onPointerMove(e)
       eraserTool.onPointerMove(e)
+      laserTool.onPointerMove(e)
     },
     onPointerUp: (e: PointerEvent<HTMLDivElement>) => {
       drawingTool.onPointerUp(e)
       selectTool.onPointerUp(e)
       textTool.onPointerUp(e)
       eraserTool.onPointerUp(e)
+      laserTool.onPointerUp(e)
     },
     onPointerCancel: (e: PointerEvent<HTMLDivElement>) => {
       drawingTool.onPointerCancel(e)
       selectTool.onPointerCancel(e)
       eraserTool.onPointerCancel(e)
+      laserTool.onPointerCancel(e)
     },
+    onPointerLeave: () => laserTool.onPointerLeave(),
   }
 
   // Double-click with Select: edit the text of what's there, or start a new text.
@@ -118,6 +128,7 @@ export function Canvas() {
           <ElementsLayer zoom={camera.zoom} />
           <SelectionOverlay zoom={camera.zoom} marquee={selectTool.marquee} />
         </Stage>
+        <LaserOverlay />
         {imageInput.dragging && (
           <div className="pointer-events-none absolute inset-3 flex items-center justify-center rounded-xl border-2 border-dashed border-indigo-400 bg-indigo-50/40">
             <p className="rounded-md bg-white px-3 py-1.5 text-sm font-medium text-indigo-700 shadow-sm">
