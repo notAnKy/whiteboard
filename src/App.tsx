@@ -5,6 +5,7 @@ import { ConfirmDialog } from './components/ConfirmDialog'
 import { ExportDialog } from './components/ExportDialog'
 import { ShareDialog } from './components/ShareDialog'
 import { HistoryControls, SnapToggle } from './components/HistoryControls'
+import { FindBar } from './components/FindBar'
 import { MainMenu } from './components/MainMenu'
 import { ShortcutsDialog } from './components/ShortcutsDialog'
 import { TemplatesDialog } from './components/TemplatesDialog'
@@ -106,6 +107,7 @@ export default function App() {
       >
         <CircleHelp size={18} />
       </button>
+      <FindBar />
       <MainMenu />
       <ShortcutsDialog />
       <ExportDialog />

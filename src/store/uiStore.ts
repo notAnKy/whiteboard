@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { FindMatch } from '../lib/find'
 import type { Cell } from '../lib/tables'
 
 /** Short-lived on-screen hints that aren't part of the board itself. */
@@ -24,6 +25,13 @@ type UiStore = {
   /** Whether the share-link dialog is open. */
   shareOpen: boolean
   setShareOpen: (open: boolean) => void
+  /** Whether the find bar (Ctrl + F) is open. */
+  findOpen: boolean
+  setFindOpen: (open: boolean) => void
+  /** What the find bar found, highlighted on the board, and which one is shown now. */
+  findMatches: FindMatch[]
+  findIndex: number
+  setFindResults: (matches: FindMatch[], index: number) => void
   /** Whether the export-image dialog is open. */
   exportOpen: boolean
   setExportOpen: (open: boolean) => void
@@ -51,6 +59,11 @@ export const useUiStore = create<UiStore>()((set) => ({
   setTemplatesOpen: (open) => set({ templatesOpen: open }),
   shareOpen: false,
   setShareOpen: (open) => set({ shareOpen: open }),
+  findOpen: false,
+  setFindOpen: (open) => set(open ? { findOpen: true } : { findOpen: false, findMatches: [], findIndex: 0 }),
+  findMatches: [],
+  findIndex: 0,
+  setFindResults: (matches, index) => set({ findMatches: matches, findIndex: index }),
   exportOpen: false,
   setExportOpen: (open) => set({ exportOpen: open }),
   toast: null,

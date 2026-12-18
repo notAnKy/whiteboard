@@ -161,6 +161,27 @@ function ElbowHandles({ arrow, zoom }: { arrow: ArrowElement; zoom: number }) {
   })
 }
 
+/** Every match of the find bar, softly highlighted; the one shown now gets an outline. */
+function FindHighlights({ zoom }: { zoom: number }) {
+  const matches = useUiStore((s) => s.findMatches)
+  const index = useUiStore((s) => s.findIndex)
+  const pad = 4 / zoom
+  return matches.map((m, i) => (
+    <Rect
+      key={i}
+      x={m.box.x - pad}
+      y={m.box.y - pad}
+      width={m.box.width + pad * 2}
+      height={m.box.height + pad * 2}
+      cornerRadius={4 / zoom}
+      fill={i === index ? 'rgba(250, 204, 21, 0.35)' : 'rgba(250, 204, 21, 0.2)'}
+      stroke={i === index ? '#f59e0b' : undefined}
+      strokeWidth={2 / zoom}
+      listening={false}
+    />
+  ))
+}
+
 function innerLines(sizes: number[]): number[] {
   const lines: number[] = []
   let edge = 0
@@ -508,6 +529,8 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
           listening={false}
         />
       )}
+
+      <FindHighlights zoom={zoom} />
 
       {singleTable && <TableControls table={singleTable} zoom={zoom} />}
 

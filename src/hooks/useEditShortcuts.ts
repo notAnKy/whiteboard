@@ -61,6 +61,7 @@ function zoomToElements(elements: BoardElement[], maxZoom: number) {
  * - Enter: type into the selected shape or text (for a table, into the cell last clicked; for a line, its middle label)
  * - Esc: drop the selection. ?: show all shortcuts
  * - Ctrl + S: save into the board's file (even while typing). Ctrl + Shift + S: save as a new file
+ * - Ctrl + F: find text on the board
  * - Ctrl + O: open a file. Ctrl + Shift + E: export an image
  */
 export function useEditShortcuts() {
@@ -73,6 +74,14 @@ export function useEditShortcuts() {
       if (ctrl && e.key.toLowerCase() === 's') {
         e.preventDefault()
         void (e.shiftKey ? saveBoardAs() : saveBoard())
+        return
+      }
+      // Find works from anywhere too (instead of the browser's own find, which can't see the board).
+      if (ctrl && !e.shiftKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault()
+        const input = document.querySelector<HTMLInputElement>('[aria-label="Find on board"]')
+        if (input) input.select()
+        else useUiStore.getState().setFindOpen(true)
         return
       }
       if (isTypingTarget(e.target)) return
