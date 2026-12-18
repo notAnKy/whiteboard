@@ -34,6 +34,7 @@ An infinite whiteboard that runs in the browser. Sketch ideas, draw flowcharts a
 - Your board is saved in the browser automatically and comes back when you return
 - Save to a `.board` file on your computer and open it again later. In Chrome and Edge, Ctrl+S saves straight back into the same file
 - Export the board, or just the selection, as a PNG picture
+- Share a link that opens a copy of the board: the board travels inside the link, so nothing is stored on a server
 
 **Anywhere**
 - Works with mouse, trackpad, pen and touch: two fingers pan and pinch to zoom

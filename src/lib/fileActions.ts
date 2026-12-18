@@ -150,6 +150,18 @@ export async function openBoardFile(file: File, handle: FileHandle | null = null
   toast(`Opened ${file.name}`)
 }
 
+/**
+ * Open a board that came in a share link. It isn't tied to any file (Ctrl+S asks where to save it).
+ * Returns false if the user chose to keep their current board.
+ */
+export async function openSharedBoard(data: BoardData): Promise<boolean> {
+  if (!(await okToReplace('the shared board'))) return false
+  showBoard(data)
+  useFileStore.getState().clearFile()
+  toast('Opened a shared board · it\'s your own copy now (Ctrl+S to save it)')
+  return true
+}
+
 /** Ctrl+O: choose a .board file to open. */
 export async function openBoardPicker() {
   if (pickerWindow.showOpenFilePicker) {

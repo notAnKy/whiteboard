@@ -21,6 +21,9 @@ type UiStore = {
   /** Whether the templates gallery is open. */
   templatesOpen: boolean
   setTemplatesOpen: (open: boolean) => void
+  /** Whether the share-link dialog is open. */
+  shareOpen: boolean
+  setShareOpen: (open: boolean) => void
   /** Whether the export-image dialog is open. */
   exportOpen: boolean
   setExportOpen: (open: boolean) => void
@@ -46,6 +49,8 @@ export const useUiStore = create<UiStore>()((set) => ({
   confirm: null,
   templatesOpen: false,
   setTemplatesOpen: (open) => set({ templatesOpen: open }),
+  shareOpen: false,
+  setShareOpen: (open) => set({ shareOpen: open }),
   exportOpen: false,
   setExportOpen: (open) => set({ exportOpen: open }),
   toast: null,

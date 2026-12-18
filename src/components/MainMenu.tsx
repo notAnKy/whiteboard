@@ -1,4 +1,4 @@
-import { Download, FilePlus2, FolderOpen, Image, Keyboard, LayoutTemplate, Menu, Save, Trash2 } from 'lucide-react'
+import { Download, FilePlus2, FolderOpen, Image, Keyboard, LayoutTemplate, Link2, Menu, Save, Trash2 } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { clearBoard, openBoardPicker, saveBoard, saveBoardAs } from '../lib/fileActions'
 import { installApp, useInstallStore } from '../lib/install'
@@ -99,6 +99,7 @@ export function MainMenu() {
           />
           <MenuItem icon={<FilePlus2 size={16} />} label="Save as…" keys="Ctrl+Shift+S" onClick={pick(() => void saveBoardAs())} />
           <MenuItem icon={<Image size={16} />} label="Export image…" keys="Ctrl+Shift+E" onClick={pick(() => ui.setExportOpen(true))} />
+          <MenuItem icon={<Link2 size={16} />} label="Share link…" onClick={pick(() => ui.setShareOpen(true))} />
           <div className="my-1 h-px bg-neutral-200" />
           <MenuItem icon={<LayoutTemplate size={16} />} label="Templates…" onClick={pick(() => ui.setTemplatesOpen(true))} />
           <MenuItem icon={<Trash2 size={16} />} label="Clear board" onClick={pick(clearBoard)} />

@@ -3,6 +3,7 @@ import { CircleHelp } from 'lucide-react'
 import { Canvas } from './components/Canvas'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { ExportDialog } from './components/ExportDialog'
+import { ShareDialog } from './components/ShareDialog'
 import { HistoryControls, SnapToggle } from './components/HistoryControls'
 import { MainMenu } from './components/MainMenu'
 import { ShortcutsDialog } from './components/ShortcutsDialog'
@@ -17,6 +18,7 @@ import { useEditShortcuts } from './hooks/useEditShortcuts'
 import { useToolShortcuts } from './hooks/useToolShortcuts'
 import { loadSavedBoard, startAutosave } from './lib/autosave'
 import { openLaunchedFiles } from './lib/fileActions'
+import { listenForSharedLinks } from './lib/shareLink'
 import { useElementsStore } from './store/elementsStore'
 import { startHistory } from './store/historyStore'
 import { useUiStore } from './store/uiStore'
@@ -39,9 +41,12 @@ export default function App() {
         if (cancelled) return
         const stopHistory = startHistory()
         const stopAutosave = startAutosave()
+        // A board shared in the link opens on top of the saved one (asking first if there's unsaved work).
+        const stopSharedLinks = listenForSharedLinks()
         stop = () => {
           stopHistory()
           stopAutosave()
+          stopSharedLinks()
         }
         setReady(true)
         // A .board file the installed app was opened with goes on top of the saved board (asking first if needed).
@@ -96,6 +101,7 @@ export default function App() {
       <MainMenu />
       <ShortcutsDialog />
       <ExportDialog />
+      <ShareDialog />
       <TemplatesDialog />
       <ConfirmDialog />
       <Toast />
