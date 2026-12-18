@@ -70,7 +70,7 @@ export async function loadSavedBoard(): Promise<void> {
   useFilesStore.getState().addFiles(Object.values(files))
   for (const id of Object.keys(files)) savedFiles.add(id)
 
-  useElementsStore.setState({ elements, selectedIds: [], editingId: null, editingCell: null })
+  useElementsStore.setState({ elements, selectedIds: [], editingId: null, editingCell: null, editingLabel: null })
   const camera = restoreCamera(saved.camera)
   if (camera) useCameraStore.getState().setCamera(camera)
   useStyleStore.setState({ style: restoreStyle(saved.style) })

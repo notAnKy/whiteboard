@@ -20,7 +20,8 @@ import { type ReactNode, useState } from 'react'
 import type { FillStyle, Roughness, StrokeStyle } from '../lib/elements'
 import { alignSelection, canAlign, canDistribute, distributeSelection } from '../lib/align'
 import { canGroup, canUngroup, groupSelection, ungroupSelection } from '../lib/groups'
-import { applyStyle, type ElementKind, settingOf, settingsFor, type StyleKey, type StylePatch, toolKind } from '../lib/style'
+import { MULTIPLICITIES } from '../lib/lineLabels'
+import { applyStyle, type ElementKind, setLineLabel, settingOf, settingsFor, type StyleKey, type StylePatch, toolKind } from '../lib/style'
 import { ArrowheadPicker } from './ArrowheadPicker'
 import { useElementsStore } from '../store/elementsStore'
 import { type CurrentStyle, useStyleStore } from '../store/styleStore'
@@ -322,6 +323,40 @@ export function StylePanel() {
         <Section title="Arrowheads">
           <ArrowheadPicker side="start" value={valueOf('startArrowhead')} onPick={(k) => set({ startArrowhead: k })} />
           <ArrowheadPicker side="end" value={valueOf('endArrowhead')} onPick={(k) => set({ endArrowhead: k })} />
+        </Section>
+      )}
+
+      {settings.has('labels') && targets.some((el) => el.type === 'line' || el.type === 'arrow') && (
+        <Section title="Line labels">
+          {(['start', 'end'] as const).map((slot) => {
+            const lines = targets.filter((el) => el.type === 'line' || el.type === 'arrow')
+            const current = shared(lines.map((el) => el.labels[slot]))
+            return (
+              <div key={slot} className="flex w-full flex-wrap items-center gap-1">
+                <span className="w-9 text-[11px] text-neutral-500">{slot === 'start' ? 'Start' : 'End'}</span>
+                {MULTIPLICITIES.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    title={current === m ? `Remove "${m}"` : `Put "${m}" at the ${slot}`}
+                    aria-label={`${slot} label ${m}`}
+                    aria-pressed={current === m}
+                    onMouseDown={keepFocus}
+                    // Clicking the one that's there takes it away.
+                    onClick={() => setLineLabel(slot, current === m ? '' : m)}
+                    className={`h-7 min-w-7 rounded-md px-1 font-mono text-xs transition-colors ${
+                      current === m ? 'bg-indigo-100 text-indigo-700' : 'text-neutral-700 hover:bg-neutral-100'
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            )
+          })}
+          <p className="text-[11px] leading-snug text-neutral-400">
+            Double-click near the start, middle or end of a line to type any label.
+          </p>
         </Section>
       )}
 

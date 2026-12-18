@@ -1,4 +1,4 @@
-import { arrow, bottom, COLORS, group, line, mid, shape, table, text } from './build'
+import { arrow, COLORS, group, line, shape, table, text } from './build'
 import type { Template } from './types'
 
 /** A UML class: name, attributes and methods, as a three-row table. */
@@ -25,7 +25,6 @@ function classDiagram() {
   const order = classBox(360, 300, 'Order', '- id: int\n- date: Date\n- status: Status', '+ total(): Money')
   const line_ = classBox(720, 300, 'OrderLine', '- quantity: int', '+ subtotal(): Money')
   const product = classBox(720, 0, 'Product', '- name: string\n- price: Money', '+ inStock(): bool')
-  const cy = (mid(customer).y + mid(order).y) / 2
   return [
     user,
     customer,
@@ -35,14 +34,11 @@ function classDiagram() {
     // Customer is a kind of User.
     arrow(customer, user, { end: 'triangle' }),
     // A customer places any number of orders.
-    arrow(customer, order, { end: 'open' }),
-    text(232, cy - 30, '1', { fontSize: 14 }),
-    text(320, cy - 30, '0..*', { fontSize: 14 }),
+    arrow(customer, order, { end: 'open', labels: { start: '1', middle: 'places', end: '0..*' } }),
     // An order is made of its lines (they don't exist without it).
-    arrow(order, line_, { start: 'diamond', end: null }),
+    arrow(order, line_, { start: 'diamond', end: null, labels: { start: '1', end: '1..*' } }),
     // Each line is for one product.
-    arrow(line_, product, { end: 'open' }),
-    text(mid(line_).x + 8, bottom(product) + 14, '1', { fontSize: 14 }),
+    arrow(line_, product, { end: 'open', labels: { start: '*', end: '1' } }),
   ]
 }
 
@@ -69,10 +65,8 @@ function sequenceDiagram() {
     const dir = Math.sign(to - from)
     const x1 = lx(from) + (from === 0 ? 0 : 7 * dir)
     const x2 = lx(to) - (to === 0 ? 0 : 7 * dir)
-    els.push(
-      arrow({ x: x1, y }, { x: x2, y }, reply ? { strokeStyle: 'dashed', end: 'open', strokeWidth: 1.5 } : { strokeWidth: 1.5 }),
-      text((x1 + x2) / 2, y - 24, label, { fontSize: 14, center: true }),
-    )
+    const look = reply ? { strokeStyle: 'dashed' as const, end: 'open' as const } : {}
+    els.push(arrow({ x: x1, y }, { x: x2, y }, { ...look, strokeWidth: 1.5, labels: { middle: label } }))
   }
   message(0, 1, 110, '1. Log in')
   message(1, 2, 170, '2. POST /login')
@@ -107,8 +101,7 @@ function useCaseDiagram() {
     link(customer, order),
     link(admin, manage),
     // Placing an order always includes paying.
-    arrow(order, pay, { strokeStyle: 'dashed', end: 'open', strokeWidth: 1.5 }),
-    text(400, 252, '«include»', { fontSize: 14 }),
+    arrow(order, pay, { strokeStyle: 'dashed', end: 'open', strokeWidth: 1.5, labels: { middle: '«include»' } }),
   ]
 }
 
@@ -138,10 +131,8 @@ function activityDiagram() {
     dot,
     arrow(start, receive),
     arrow(receive, inStock),
-    arrow(inStock, pack),
-    text(212, 238, 'yes', { fontSize: 14 }),
-    arrow(inStock, supplier),
-    text(300, 160, 'no', { fontSize: 14 }),
+    arrow(inStock, pack, { labels: { middle: 'yes' } }),
+    arrow(inStock, supplier, { labels: { middle: 'no' } }),
     arrow(supplier, pack),
     arrow(pack, fork),
     arrow({ x: 60, y: 378 }, ship, { elbow: true }),
@@ -170,14 +161,10 @@ function stateMachine() {
     ring,
     dot,
     arrow(start, idle),
-    arrow(idle, processing),
-    text(265, 42, 'submit', { fontSize: 14, center: true }),
-    arrow(processing, done),
-    text(525, 42, 'success', { fontSize: 14, center: true }),
-    arrow(processing, failed),
-    text(412, 160, 'error', { fontSize: 14 }),
-    arrow(failed, idle, { elbow: true }),
-    text(200, 228, 'retry', { fontSize: 14 }),
+    arrow(idle, processing, { labels: { middle: 'submit' } }),
+    arrow(processing, done, { labels: { middle: 'success' } }),
+    arrow(processing, failed, { labels: { middle: 'error' } }),
+    arrow(failed, idle, { elbow: true, labels: { middle: 'retry' } }),
     arrow(done, ring),
   ]
 }

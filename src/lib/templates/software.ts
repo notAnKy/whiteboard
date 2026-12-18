@@ -1,4 +1,4 @@
-import { arrow, COLORS, shape, table, text } from './build'
+import { arrow, COLORS, shape, table } from './build'
 import type { Template } from './types'
 
 /** An ER entity: its name, then one row per column ("PK id: int"). */
@@ -25,10 +25,8 @@ function flowchart() {
     arrow(start, input),
     arrow(input, process),
     arrow(process, valid),
-    arrow(valid, save),
-    text(210, 398, 'yes', { fontSize: 14 }),
-    arrow(valid, error),
-    text(300, 315, 'no', { fontSize: 14 }),
+    arrow(valid, save, { labels: { middle: 'yes' } }),
+    arrow(valid, error, { labels: { middle: 'no' } }),
     // Back to reading input after an error: up from the error, into the input's right side.
     arrow(error, { x: input.x + input.width - 4, y: input.y + input.height / 2 }, { elbow: true }),
     arrow(save, end),

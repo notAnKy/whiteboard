@@ -56,9 +56,10 @@ const SECTIONS: { title: string; items: Shortcut[] }[] = [
     title: 'Text and tables',
     items: [
       ['Double-click', 'Edit text, or add text'],
+      ['Double-click a line', 'Label its start, middle or end'],
       ['Enter', 'Edit the selected shape or cell'],
       ['Esc or Ctrl + Enter', 'Finish typing'],
-      ['Tab / Shift + Tab', 'Next / previous table cell'],
+      ['Tab / Shift + Tab', 'Next / previous table cell or line label'],
     ],
   },
   {

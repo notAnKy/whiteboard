@@ -11,6 +11,7 @@ import {
   type ShapeType,
   type TableElement,
 } from '../elements'
+import { type LineLabels, NO_LABELS } from '../lineLabels'
 import { tableLayout } from '../tables'
 import { measureText, minHeightForLabel } from '../text'
 
@@ -99,6 +100,12 @@ function isElement(end: End): end is BoxElement {
   return 'id' in end
 }
 
+/** Labels for a line or arrow: `start` and `end` by its ends (like 1 and 0..*), `middle` beside its middle. */
+type Labels = Partial<LineLabels>
+
+/** Label size in templates: a bit smaller than shape text. */
+const TEMPLATE_LABEL_SIZE = 14
+
 /**
  * An arrow from `from` to `to`. Ends given as elements attach to them (and follow them when
  * they move); ends given as points stay where they are. No heads at all makes a plain connector.
@@ -106,7 +113,7 @@ function isElement(end: End): end is BoxElement {
 export function arrow(
   from: End,
   to: End,
-  o: Common & { start?: Arrowhead | null; end?: Arrowhead | null; elbow?: boolean } = {},
+  o: Common & { start?: Arrowhead | null; end?: Arrowhead | null; elbow?: boolean; labels?: Labels } = {},
 ): ArrowElement {
   const a = isElement(from) ? elementCenter(from) : from
   const b = isElement(to) ? elementCenter(to) : to
@@ -122,11 +129,13 @@ export function arrow(
     startArrowhead: o.start ?? null,
     endArrowhead: o.end === undefined ? 'arrow' : o.end,
     elbow: o.elbow ?? false,
+    labels: { ...NO_LABELS, ...o.labels },
+    fontSize: o.fontSize ?? TEMPLATE_LABEL_SIZE,
   }
 }
 
 /** A line through these points (not attached to anything). */
-export function line(points: Point[], o: Common = {}): LineElement {
+export function line(points: Point[], o: Common & { labels?: Labels } = {}): LineElement {
   const [first] = points
   return {
     ...base(o),
@@ -135,6 +144,8 @@ export function line(points: Point[], o: Common = {}): LineElement {
     x: first.x,
     y: first.y,
     points: points.flatMap((p) => [p.x - first.x, p.y - first.y]),
+    labels: { ...NO_LABELS, ...o.labels },
+    fontSize: o.fontSize ?? TEMPLATE_LABEL_SIZE,
   }
 }
 

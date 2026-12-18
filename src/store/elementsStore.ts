@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { rerouteArrows } from '../lib/arrows'
 import type { BoardElement, ElementPatch } from '../lib/elements'
+import type { LabelSlot } from '../lib/lineLabels'
 import type { Cell } from '../lib/tables'
 
 type ElementsStore = {
@@ -12,6 +13,8 @@ type ElementsStore = {
   editingId: string | null
   /** For a table being edited: the cell being typed into. */
   editingCell: Cell | null
+  /** For a line or arrow being edited: the label being typed into. */
+  editingLabel: LabelSlot | null
 
   addElement: (element: BoardElement) => void
   addElements: (elements: BoardElement[]) => void
@@ -42,7 +45,9 @@ type ElementsStore = {
   previewArrows: (overrides: BoardElement[], skip: string[]) => void
 
   /** Open the text editor on an element. For a table, on `cell` (the first cell if not given). */
-  startEditing: (id: string, cell?: Cell) => void
+  startEditing: (id: string, cell?: Cell, label?: LabelSlot) => void
+  /** Move the line label editor to another label (start, middle, end). */
+  setEditingLabel: (label: LabelSlot) => void
   /** Move the table editor to another cell. */
   setEditingCell: (cell: Cell) => void
   /**
@@ -79,6 +84,7 @@ export const useElementsStore = create<ElementsStore>()((set) => ({
   selectedIds: [],
   editingId: null,
   editingCell: null,
+  editingLabel: null,
 
   addElement: (element) => set((s) => withArrows([...s.elements, element])),
 
@@ -149,11 +155,18 @@ export const useElementsStore = create<ElementsStore>()((set) => ({
 
   previewArrows: (overrides, skip) => set((s) => ({ elements: rerouteArrows(s.elements, overrides, new Set(skip)) })),
 
-  startEditing: (id, cell) =>
+  startEditing: (id, cell, label) =>
     set((s) => {
-      const isTable = s.elements.find((el) => el.id === id)?.type === 'table'
-      return { editingId: id, editingCell: isTable ? (cell ?? { row: 0, col: 0 }) : null, selectedIds: [] }
+      const type = s.elements.find((el) => el.id === id)?.type
+      return {
+        editingId: id,
+        editingCell: type === 'table' ? (cell ?? { row: 0, col: 0 }) : null,
+        editingLabel: type === 'line' || type === 'arrow' ? (label ?? 'middle') : null,
+        selectedIds: [],
+      }
     }),
+
+  setEditingLabel: (label) => set({ editingLabel: label }),
 
   setEditingCell: (cell) => set({ editingCell: cell }),
 
@@ -165,6 +178,7 @@ export const useElementsStore = create<ElementsStore>()((set) => ({
       return {
         editingId: null,
         editingCell: null,
+        editingLabel: null,
         ...withArrows(emptyText ? s.elements.filter((el) => el.id !== s.editingId) : s.elements),
         selectedIds: select && element && !emptyText ? [element.id] : s.selectedIds,
       }

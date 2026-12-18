@@ -1,4 +1,5 @@
 import type { Point } from './camera'
+import { labelBoxes, type LineLabels } from './lineLabels'
 
 /** Extra diagram shapes, drawn from an SVG outline (see lib/shapes.ts). */
 export type PathShapeType = 'parallelogram' | 'cylinder' | 'document' | 'hexagon' | 'pill' | 'actor'
@@ -61,6 +62,10 @@ export type ShapeElement = BaseElement & {
 export type LineElement = BaseElement & {
   type: 'line'
   points: number[]
+  /** Text by the start, in the middle and by the end (multiplicities, names...). */
+  labels: LineLabels
+  /** Size of the labels. */
+  fontSize: number
 }
 
 /** An arrow end attached to a shape. The end sits on the shape's outline, aimed at its center. */
@@ -88,6 +93,10 @@ export type ArrowElement = BaseElement & {
   startArrowhead: Arrowhead | null
   endArrowhead: Arrowhead | null
   elbow: boolean
+  /** Text by the start, in the middle and by the end (multiplicities, names...). */
+  labels: LineLabels
+  /** Size of the labels. */
+  fontSize: number
 }
 
 /** Straight-segment elements whose ends can be dragged: lines and arrows. */
@@ -242,7 +251,7 @@ export function linePatchFromPoints(points: Point[]): Pick<LineElement, 'x' | 'y
   return { x: first.x, y: first.y, points: points.flatMap((p) => [p.x - first.x, p.y - first.y]) }
 }
 
-/** The smallest upright box that holds the whole element, rotation included. */
+/** The smallest upright box that holds the whole element, rotation (and a line's labels) included. */
 export function getElementBounds(element: BoardElement): Box {
   if (hasPoints(element)) {
     const points = linePointsOnBoard(element)
@@ -250,7 +259,8 @@ export function getElementBounds(element: BoardElement): Box {
     const ys = points.map((p) => p.y)
     const x = Math.min(...xs)
     const y = Math.min(...ys)
-    return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }
+    const line = { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }
+    return isLinear(element) ? (unionBoxes([line, ...labelBoxes(element)]) as Box) : line
   }
 
   const { x, y, width, height, rotation } = element

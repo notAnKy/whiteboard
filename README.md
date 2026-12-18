@@ -13,6 +13,7 @@ An infinite whiteboard that runs in the browser. Sketch ideas, draw flowcharts a
 - Diagram shapes: start/end pill, input/output parallelogram, document, database cylinder, hexagon and a UML actor
 - Arrows that attach to shapes and follow them when they move, straight or with right-angle elbows
 - Arrowheads for UML and ER diagrams: arrow, open, hollow triangle, filled and hollow diamond, dot, bar and crow's foot
+- Labels on lines and arrows: multiplicities at the ends (`1`, `0..1`, `*`, `1..*`) with one click, and a name in the middle, all moving with the line
 - Images: paste a screenshot with Ctrl+V, drop picture files, or pick them from your computer
 
 **Editing**

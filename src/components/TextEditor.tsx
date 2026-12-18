@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useEffect, useRef } from 'react'
 import { worldToScreen } from '../lib/camera'
-import { type Box, hasLabel, isShape } from '../lib/elements'
+import { type Box, hasLabel, isLinear, isShape } from '../lib/elements'
+import { labelBox as lineLabelBox, nextSlot } from '../lib/lineLabels'
 import {
   CELL_PADDING,
   cellBox,
@@ -19,14 +20,16 @@ import { useUiStore } from '../store/uiStore'
 /** What the editor shows, and where, for the element being edited. */
 type EditorSpec = {
   text: string
-  /** Where the textarea sits inside the element's box, in board pixels. */
+  /** The box the textarea is placed in (turned with it), on the board: the element's box, or a line label's. */
+  frame: Box & { rotation: number }
+  /** Where the textarea sits inside the frame, in board pixels. */
   area: Box
   align: 'left' | 'center'
   bold: boolean
   /** Plain text doesn't wrap; labels and cells wrap to their box. */
   wrap: boolean
   onChange: (text: string) => void
-  /** Tab / Shift + Tab, for tables. */
+  /** Tab / Shift + Tab: next or previous table cell or line label. */
   onTab?: (back: boolean) => void
 }
 
@@ -37,10 +40,12 @@ type EditorSpec = {
  *
  * Esc or Ctrl + Enter finishes; clicking anywhere else finishes too. Enter adds a new line.
  * In a table, Tab goes to the next cell (adding a row after the last one) and Shift + Tab goes back.
+ * On a line or arrow, Tab goes round its labels: start, middle, end.
  */
 export function TextEditor() {
   const editingId = useElementsStore((s) => s.editingId)
   const editingCell = useElementsStore((s) => s.editingCell)
+  const editingLabel = useElementsStore((s) => s.editingLabel)
   const element = useElementsStore((s) => s.elements.find((el) => el.id === s.editingId))
   const camera = useCameraStore((s) => s.camera)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -54,7 +59,7 @@ export function TextEditor() {
     if (!editingId || !textarea) return
     textarea.focus()
     textarea.setSelectionRange(textarea.value.length, textarea.value.length)
-  }, [editingId, cellRow, cellCol])
+  }, [editingId, cellRow, cellCol, editingLabel])
 
   // The cell being typed in is the one the table bar's row/column buttons act on.
   useEffect(() => {
@@ -64,7 +69,8 @@ export function TextEditor() {
   }, [editingId, cellRow, cellCol])
 
   if (!element) return null
-  const { updateElement, stopEditing, setEditingCell } = useElementsStore.getState()
+  const { updateElement, stopEditing, setEditingCell, setEditingLabel } = useElementsStore.getState()
+  const elementFrame = 'width' in element ? { x: element.x, y: element.y, width: element.width, height: element.height, rotation: element.rotation } : null
 
   let spec: EditorSpec
   if (element.type === 'table') {
@@ -74,6 +80,7 @@ export function TextEditor() {
     if (!box.width) return null // the cell was just removed
     const textHeight = cellTextHeight(table, cell)
     spec = {
+      frame: elementFrame as EditorSpec['frame'],
       text: table.cells[cell.row][cell.col],
       // Text sits in the middle of the cell, like on the canvas.
       area: {
@@ -115,6 +122,7 @@ export function TextEditor() {
       wrapLabel = layout.wrap
     }
     spec = {
+      frame: elementFrame as EditorSpec['frame'],
       text: element.text,
       area,
       align,
@@ -131,6 +139,22 @@ export function TextEditor() {
         }
       },
     }
+  } else if (isLinear(element)) {
+    // A line label: the textarea sits where the label is drawn, and grows with it.
+    const line = element
+    const slot = editingLabel ?? 'middle'
+    const text = line.labels[slot]
+    const box = lineLabelBox(line, slot, text)
+    spec = {
+      frame: { ...box, rotation: 0 },
+      text,
+      area: { x: 0, y: 0, width: box.width + line.fontSize, height: box.height },
+      align: 'left',
+      bold: false,
+      wrap: false,
+      onChange: (value) => updateElement(line.id, { labels: { ...line.labels, [slot]: value } }),
+      onTab: (back) => setEditingLabel(nextSlot(slot, back)),
+    }
   } else {
     return null
   }
@@ -146,8 +170,8 @@ export function TextEditor() {
   }
 
   const zoom = camera.zoom
-  const topLeft = worldToScreen(camera, element)
-  const { area } = spec
+  const { area, frame } = spec
+  const topLeft = worldToScreen(camera, frame)
 
   return (
     // A box the size of the element, turned like the element, holding the textarea.
@@ -156,9 +180,9 @@ export function TextEditor() {
       style={{
         left: topLeft.x,
         top: topLeft.y,
-        width: element.width * zoom,
-        height: element.height * zoom,
-        transform: `rotate(${element.rotation}deg)`,
+        width: frame.width * zoom,
+        height: frame.height * zoom,
+        transform: `rotate(${frame.rotation}deg)`,
       }}
     >
       <textarea

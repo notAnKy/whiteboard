@@ -14,6 +14,7 @@ import {
 } from '../lib/elements'
 import { arrowheadShape, retractEnds } from '../lib/arrowheads'
 import { CORNER_RADIUS, dashFor, type SketchPath, sketchArrowhead, sketchLine, sketchShape } from '../lib/sketch'
+import { LABEL_SLOTS, labelBox as lineLabelBox, type LabelSlot } from '../lib/lineLabels'
 import { isPathShape, shapePath } from '../lib/shapes'
 import { type Cell, CELL_PADDING, cellBox, cellFontStyle, HEADER_FILL } from '../lib/tables'
 import { freedrawOutline, penSize } from '../lib/freehand'
@@ -32,6 +33,8 @@ type Props = {
   faded: boolean
   /** For a table being edited: the cell open in the text editor, whose text is hidden meanwhile. */
   editingCell?: Cell | null
+  /** For a line or arrow being edited: the label open in the text editor, hidden meanwhile. */
+  editingLabel?: LabelSlot | null
 }
 
 /** The pieces of a hand-drawn element. They only show; clicks go to the plain shape underneath. */
@@ -141,7 +144,42 @@ function arrowParts(element: LinearElement) {
  * A line or arrow. An invisible line along the whole length is the click target; on top go the
  * visible line (pulled back under closed arrowheads) and the heads. Clean, or hand-drawn with rough.js.
  */
-function LinearShape({ element, hitStrokeWidth }: { element: LinearElement; hitStrokeWidth: number }) {
+/** A line's labels, beside it. Clicking one selects the line; double-clicking edits it. */
+function LineLabelTexts({ element, editingLabel }: { element: LinearElement; editingLabel: LabelSlot | null }) {
+  return (
+    <>
+      {LABEL_SLOTS.map((slot) => {
+        const text = element.labels[slot]
+        if (!text || slot === editingLabel) return null
+        const box = lineLabelBox(element, slot)
+        return (
+          <Text
+            key={slot}
+            // Placed on the board; the line's group sits at (element.x, element.y).
+            x={box.x - element.x}
+            y={box.y - element.y}
+            text={text}
+            fontSize={element.fontSize}
+            fontFamily={FONT_FAMILY}
+            lineHeight={LINE_HEIGHT}
+            fill={element.strokeColor}
+            perfectDrawEnabled={false}
+          />
+        )
+      })}
+    </>
+  )
+}
+
+function LinearShape({
+  element,
+  hitStrokeWidth,
+  editingLabel,
+}: {
+  element: LinearElement
+  hitStrokeWidth: number
+  editingLabel: LabelSlot | null
+}) {
   const sketchy = element.roughness > 0
   const { shaft, heads } = useMemo(() => arrowParts(element), [element])
   const sketch = useMemo(() => {
@@ -180,6 +218,7 @@ function LinearShape({ element, hitStrokeWidth }: { element: LinearElement; hitS
           ))}
         </>
       )}
+      <LineLabelTexts element={element} editingLabel={editingLabel} />
     </>
   )
 }
@@ -293,6 +332,7 @@ export const ElementShape = memo(function ElementShape({
   editing,
   faded,
   editingCell = null,
+  editingLabel = null,
 }: Props) {
   // The element's own opacity, and much fainter while the eraser is over it.
   const opacity = element.opacity * (faded ? 0.25 : 1)
@@ -308,7 +348,7 @@ export const ElementShape = memo(function ElementShape({
   if (isLinear(element)) {
     return (
       <Group id={element.id} name="element" x={element.x} y={element.y} opacity={opacity}>
-        <LinearShape element={element} hitStrokeWidth={hitStrokeWidth} />
+        <LinearShape element={element} hitStrokeWidth={hitStrokeWidth} editingLabel={editingLabel} />
       </Group>
     )
   }

@@ -125,6 +125,7 @@ function showBoard(data: BoardData) {
     selectedIds: [],
     editingId: null,
     editingCell: null,
+    editingLabel: null,
   })
   resetHistory()
   const box = unionBoxes(data.elements.map(getElementBounds))
@@ -193,7 +194,7 @@ export function isBoardFile(file: File | null): file is File {
  */
 export function clearBoard() {
   if (useElementsStore.getState().elements.length === 0) return
-  useElementsStore.setState({ elements: [], selectedIds: [], editingId: null, editingCell: null })
+  useElementsStore.setState({ elements: [], selectedIds: [], editingId: null, editingCell: null, editingLabel: null })
   useFileStore.getState().clearFile()
   toast('Board cleared · Ctrl+Z to bring it back')
 }

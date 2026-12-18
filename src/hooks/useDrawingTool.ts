@@ -13,6 +13,7 @@ import {
   STICKY_COLOR,
   STICKY_SIZE,
 } from '../lib/elements'
+import { LABEL_FONT_SIZE, NO_LABELS } from '../lib/lineLabels'
 import { ACTOR_SIZE } from '../lib/shapes'
 import {
   evenSizes,
@@ -67,7 +68,8 @@ function makeElement(
   const { x, y } = start
   const style = newElementDefaults()
   if (tool === 'pen') return { id, type: 'freedraw', x, y, points: [0, 0], pressures, ...style }
-  if (tool === 'line') return { id, type: 'line', x, y, points: [0, 0, 0, 0], ...style }
+  const labels = { labels: NO_LABELS, fontSize: LABEL_FONT_SIZE }
+  if (tool === 'line') return { id, type: 'line', x, y, points: [0, 0, 0, 0], ...labels, ...style }
   if (tool === 'table') return makeTable(id, x, y, style)
   if (tool === 'arrow') {
     return {
@@ -79,6 +81,7 @@ function makeElement(
       start: startBindId ? { elementId: startBindId } : null,
       end: null,
       ...currentArrowStyle(),
+      ...labels,
       ...style,
     }
   }

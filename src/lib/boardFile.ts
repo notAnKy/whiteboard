@@ -1,5 +1,6 @@
 import type { BoardFile } from '../store/filesStore'
 import { ARROWHEADS, type Arrowhead, DEFAULT_STYLE, type BoardElement, randomSeed } from './elements'
+import { LABEL_FONT_SIZE, LABEL_SLOTS } from './lineLabels'
 import { DEFAULT_FONT_SIZE } from './text'
 import { TABLE_FONT_SIZE } from './tables'
 
@@ -142,6 +143,15 @@ export function restoreElements(items: unknown[]): BoardElement[] {
     } else if (raw.type === 'line' || raw.type === 'arrow' || raw.type === 'freedraw') {
       if (!isNumberArray(raw.points) || raw.points.length < 2 || raw.points.length % 2 !== 0) continue
       element = base
+      if (raw.type !== 'freedraw') {
+        // Line labels: boards from before labels existed get empty ones.
+        const labels = (raw.labels ?? {}) as Raw
+        element = {
+          ...element,
+          labels: Object.fromEntries(LABEL_SLOTS.map((slot) => [slot, isString(labels[slot]) ? labels[slot] : ''])),
+          fontSize: isNumber(raw.fontSize) && raw.fontSize > 0 ? raw.fontSize : LABEL_FONT_SIZE,
+        }
+      }
       if (raw.type === 'arrow') {
         element = {
           ...element,

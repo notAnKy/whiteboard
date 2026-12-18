@@ -46,7 +46,7 @@ function zoomToElements(elements: BoardElement[], maxZoom: number) {
  * - Ctrl + ] / Ctrl + [: bring forward / send backward (with Shift: to the front / back)
  * - Shift + 1: zoom to fit everything. Shift + 2: zoom to the selection
  * - Arrow keys: nudge the selection 1px (Shift: 10px; one grid step when snapping to the grid)
- * - Enter: type into the selected shape or text (for a table, into the cell last clicked)
+ * - Enter: type into the selected shape or text (for a table, into the cell last clicked; for a line, its middle label)
  * - Esc: drop the selection. ?: show all shortcuts
  * - Ctrl + S: save into the board's file (even while typing). Ctrl + Shift + S: save as a new file
  * - Ctrl + O: open a file. Ctrl + Shift + E: export an image
@@ -137,6 +137,9 @@ export function useEditShortcuts() {
         if (selected && isShape(selected)) {
           e.preventDefault() // don't type the Enter into the editor that's about to open
           store.startEditing(selected.id)
+        } else if (selected?.type === 'line' || selected?.type === 'arrow') {
+          e.preventDefault()
+          store.startEditing(selected.id, undefined, 'middle')
         } else if (selected?.type === 'table') {
           e.preventDefault()
           const active = useUiStore.getState().tableCell

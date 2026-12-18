@@ -76,6 +76,7 @@ function restore(snapshot: Snapshot) {
     selectedIds: changedIds(s.elements, snapshot.elements),
     editingId: null,
     editingCell: null,
+    editingLabel: null,
   }))
   useUiStore.setState({ bindTargetId: null, erasingIds: [] })
   restoring = false

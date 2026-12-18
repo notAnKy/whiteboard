@@ -1,6 +1,7 @@
 import { useElementsStore } from '../store/elementsStore'
 import { type CurrentStyle, useStyleStore } from '../store/styleStore'
-import { type BoardElement, type ElementPatch, hasLabel, linePointsOnBoard } from './elements'
+import { type BoardElement, type ElementPatch, hasLabel, isLinear, linePointsOnBoard } from './elements'
+import type { LabelSlot } from './lineLabels'
 import { tableLayout } from './tables'
 import { measureText, minHeightForLabel } from './text'
 import type { Tool } from './tools'
@@ -16,6 +17,7 @@ export type StyleKey =
   | 'fontSize'
   | 'arrowheads'
   | 'arrowType'
+  | 'labels'
   | 'opacity'
 
 /** A change made in the style panel. */
@@ -24,7 +26,7 @@ export type StylePatch = Partial<CurrentStyle>
 export type ElementKind = BoardElement['type']
 
 const OUTLINED: StyleKey[] = ['strokeColor', 'fillColor', 'fillStyle', 'strokeWidth', 'strokeStyle', 'roughness', 'fontSize', 'opacity']
-const LINE: StyleKey[] = ['strokeColor', 'strokeWidth', 'strokeStyle', 'roughness', 'opacity']
+const LINE: StyleKey[] = ['strokeColor', 'strokeWidth', 'strokeStyle', 'roughness', 'fontSize', 'labels', 'opacity']
 
 /** The settings each kind of element has. */
 const SETTINGS: Record<ElementKind, StyleKey[]> = {
@@ -138,4 +140,13 @@ export function applyStyle(patch: StylePatch) {
   // A sticky note's paper color isn't a good background for the next rectangle, so it isn't remembered.
   if (targets.length > 0 && targets.every((el) => el.type === 'sticky')) delete defaults.fillColor
   if (Object.keys(defaults).length > 0) useStyleStore.getState().setStyle(defaults)
+}
+
+/** Put `text` in one label spot of the selected lines and arrows (a quick multiplicity like 1 or 0..*). */
+export function setLineLabel(slot: LabelSlot, text: string) {
+  const patches: Record<string, ElementPatch> = {}
+  for (const el of styleTargets()) {
+    if (isLinear(el)) patches[el.id] = { labels: { ...el.labels, [slot]: text } }
+  }
+  if (Object.keys(patches).length > 0) useElementsStore.getState().updateElements(patches)
 }
