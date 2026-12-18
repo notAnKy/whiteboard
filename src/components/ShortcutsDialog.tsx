@@ -35,6 +35,7 @@ const SECTIONS: { title: string; items: Shortcut[] }[] = [
       ['Ctrl + Shift + G', 'Ungroup'],
       ['Ctrl + click', 'Pick one element in a group'],
       ['Ctrl + Shift + arrows', 'Align left / right / top / bottom'],
+      ['Ctrl + arrows', 'Add a connected shape on that side'],
       ['Alt + drag', 'Drag a copy'],
       ['Delete', 'Delete'],
       ['Ctrl + A', 'Select everything'],

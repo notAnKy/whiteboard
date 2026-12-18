@@ -333,7 +333,7 @@ export function StylePanel() {
             const current = shared(lines.map((el) => el.labels[slot]))
             return (
               <div key={slot} className="flex w-full flex-wrap items-center gap-1">
-                <span className="w-9 text-[11px] text-neutral-500">{slot === 'start' ? 'Start' : 'End'}</span>
+                <span className="w-full text-[11px] text-neutral-500">{slot === 'start' ? 'Start' : 'End'}</span>
                 {MULTIPLICITIES.map((m) => (
                   <button
                     key={m}

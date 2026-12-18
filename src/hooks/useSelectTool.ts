@@ -107,9 +107,11 @@ export function useSelectTool(stageRef: RefObject<Konva.Stage | null>) {
     const screen = localPoint(e)
 
     if (!gesture) {
-      // Just hovering: show the move cursor over shapes.
-      const hovering = useToolStore.getState().tool === 'select' && e.buttons === 0 && hitTest(screen)?.kind === 'element'
-      setHoveringElement(hovering)
+      // Just hovering: show the move cursor over shapes, and remember the shape for quick connect.
+      const hit = useToolStore.getState().tool === 'select' && e.buttons === 0 ? hitTest(screen) : null
+      setHoveringElement(hit?.kind === 'element')
+      // Over a control (like a quick-connect + button), the shape stays "hovered" so its buttons stay up.
+      if (hit?.kind !== 'control') useUiStore.getState().setHoverId(hit?.kind === 'element' ? hit.id : null)
       return
     }
     if (gesture.pointerId !== e.pointerId) return

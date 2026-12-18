@@ -6,6 +6,9 @@ type UiStore = {
   /** The shape an arrow end will attach to if you let go now; it gets highlighted. */
   bindTargetId: string | null
   setBindTarget: (id: string | null) => void
+  /** The element under the pointer with the Select tool (quick connect shows its + buttons). */
+  hoverId: string | null
+  setHoverId: (id: string | null) => void
   /** Elements the eraser has touched in the current drag; they're deleted when it lets go. */
   erasingIds: string[]
   setErasing: (ids: string[]) => void
@@ -32,6 +35,8 @@ type UiStore = {
 export const useUiStore = create<UiStore>()((set) => ({
   bindTargetId: null,
   setBindTarget: (id) => set((s) => (s.bindTargetId === id ? s : { bindTargetId: id })),
+  hoverId: null,
+  setHoverId: (id) => set((s) => (s.hoverId === id ? s : { hoverId: id })),
   erasingIds: [],
   setErasing: (ids) => set({ erasingIds: ids }),
   tableCell: null,

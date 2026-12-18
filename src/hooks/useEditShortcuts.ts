@@ -7,6 +7,7 @@ import { GRID_SIZE, snapEnabled } from '../lib/grid'
 import { type Alignment, alignSelection } from '../lib/align'
 import { openBoardPicker, saveBoard, saveBoardAs } from '../lib/fileActions'
 import { groupSelection, ungroupSelection } from '../lib/groups'
+import { type Direction, quickCreate } from '../lib/quickConnect'
 import { type BoardElement, getElementBounds, isShape, unionBoxes } from '../lib/elements'
 import { useCameraStore } from '../store/cameraStore'
 import { useElementsStore } from '../store/elementsStore'
@@ -20,6 +21,14 @@ const ALIGN_KEYS: Record<string, Alignment> = {
   ArrowRight: 'right',
   ArrowUp: 'top',
   ArrowDown: 'bottom',
+}
+
+/** Ctrl + arrow key: add a connected shape on that side (quick connect). */
+const CONNECT_KEYS: Record<string, Direction> = {
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  ArrowUp: 'up',
+  ArrowDown: 'down',
 }
 
 const ARROWS: Record<string, [number, number]> = {
@@ -42,6 +51,7 @@ function zoomToElements(elements: BoardElement[], maxZoom: number) {
  * - Ctrl + A: select everything. Ctrl + D: duplicate the selection
  * - Ctrl + G: group the selection. Ctrl + Shift + G: ungroup
  * - Ctrl + Shift + arrow key: align the selection left, right, top or bottom
+ * - Ctrl + arrow key: add a connected shape on that side of the selected shape (quick connect)
  * - Ctrl + ': snap to the grid on/off
  * - Ctrl + ] / Ctrl + [: bring forward / send backward (with Shift: to the front / back)
  * - Shift + 1: zoom to fit everything. Shift + 2: zoom to the selection
@@ -88,6 +98,9 @@ export function useEditShortcuts() {
         } else if (e.shiftKey && e.key in ALIGN_KEYS) {
           e.preventDefault()
           alignSelection(ALIGN_KEYS[e.key])
+        } else if (e.key in CONNECT_KEYS && store.selectedIds.length === 1) {
+          e.preventDefault()
+          quickCreate(store.selectedIds[0], CONNECT_KEYS[e.key])
         } else if (e.key === "'") {
           e.preventDefault()
           useSettingsStore.getState().toggleSnapToGrid()

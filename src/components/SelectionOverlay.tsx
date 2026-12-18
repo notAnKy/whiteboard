@@ -1,7 +1,7 @@
 import type Konva from 'konva'
 import type { KonvaEventObject } from 'konva/lib/Node'
-import { useEffect, useRef } from 'react'
-import { Circle, Group, Layer, Rect, Transformer } from 'react-konva'
+import { useEffect, useRef, useState } from 'react'
+import { Circle, Group, Layer, Line, Rect, Transformer } from 'react-konva'
 import { findBindTarget } from '../lib/arrows'
 import {
   type BoardElement,
@@ -18,9 +18,20 @@ import {
   type TableElement,
 } from '../lib/elements'
 import { GRID_SIZE, snapEnabled, snapPoint, snapValue } from '../lib/grid'
+import {
+  createAtPoint,
+  type Direction,
+  eventToBoard,
+  HANDLE_RADIUS,
+  handlePositions,
+  isConnectable,
+  newConnector,
+  quickCreate,
+} from '../lib/quickConnect'
 import { cellBox, MIN_COLUMN_WIDTH, rowMinHeight, scaleTable, tableLayout } from '../lib/tables'
 import { useCameraStore } from '../store/cameraStore'
 import { useSettingsStore } from '../store/settingsStore'
+import { useToolStore } from '../store/toolStore'
 import { measureText, MIN_FONT_SIZE, minHeightForLabel } from '../lib/text'
 import { ACCENT } from '../lib/theme'
 import { useElementsStore } from '../store/elementsStore'
@@ -183,6 +194,97 @@ function TableControls({ table, zoom }: { table: TableElement; zoom: number }) {
       )}
       {handles}
     </Group>
+  )
+}
+
+/**
+ * Quick connect: + buttons around the hovered (or the one selected) shape. Click one to add a
+ * connected copy of the shape on that side; drag one to draw an arrow to another shape (or to
+ * empty space, where a new shape appears).
+ */
+function QuickConnect({ zoom }: { zoom: number }) {
+  const hoverId = useUiStore((s) => s.hoverId)
+  const selectedIds = useElementsStore((s) => s.selectedIds)
+  const editingId = useElementsStore((s) => s.editingId)
+  const elements = useElementsStore((s) => s.elements)
+  const tool = useToolStore((s) => s.tool)
+  /** The shape a + button is being dragged from (its buttons stay; the others hide). */
+  const [dragFrom, setDragFrom] = useState<string | null>(null)
+
+  if (tool !== 'select' || editingId) return null
+  const ids = dragFrom ? [dragFrom] : [...new Set([hoverId, selectedIds.length === 1 ? selectedIds[0] : null])]
+  const shapes = ids.map((id) => elements.find((el) => el.id === id)).filter(isConnectable)
+  if (shapes.length === 0) return null
+
+  const start = (sourceId: string, dir: Direction, e: KonvaEventObject<PointerEvent>) => {
+    e.cancelBubble = true
+    const stage = e.target.getStage()
+    if (!stage) return
+    const rect = stage.container().getBoundingClientRect()
+    const from = { x: e.evt.clientX, y: e.evt.clientY }
+    let arrowId: string | null = null
+    let target: string | null = null
+    setDragFrom(sourceId)
+
+    const onMove = (ev: PointerEvent) => {
+      const store = useElementsStore.getState()
+      const source = store.elements.find((el) => el.id === sourceId)
+      if (!isConnectable(source)) return
+      const p = eventToBoard(ev, rect)
+      if (!arrowId) {
+        // Not a drag until the pointer really moves (otherwise it's a click).
+        if (Math.hypot(ev.clientX - from.x, ev.clientY - from.y) < HANDLE_RADIUS / 2) return
+        const arrow = newConnector(source, p)
+        store.addElement(arrow)
+        arrowId = arrow.id
+      }
+      const arrow = useElementsStore.getState().elements.find((el) => el.id === arrowId)
+      if (arrow?.type !== 'arrow') return
+      target = findBindTarget(store.elements, p, [arrowId, sourceId], useCameraStore.getState().camera.zoom)?.id ?? null
+      useUiStore.getState().setBindTarget(target)
+      store.updateElement(arrowId, {
+        ...linePatchFromPoints([linePointsOnBoard(arrow)[0], p]),
+        end: target ? { elementId: target } : null,
+      })
+    }
+    const onUp = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+      useUiStore.getState().setBindTarget(null)
+      setDragFrom(null)
+      if (!arrowId) quickCreate(sourceId, dir)
+      else if (!target) createAtPoint(sourceId, arrowId, eventToBoard(ev, rect))
+      // Connected to a shape: the new arrow ends up selected, ready for a label (Enter).
+      else useElementsStore.getState().setSelection([arrowId])
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+  }
+
+  const r = HANDLE_RADIUS / zoom
+  return (
+    <>
+      {shapes.flatMap((shape) =>
+        handlePositions(shape, zoom).map(({ dir, x, y }) => (
+          <Group
+            key={`${shape.id}-${dir}`}
+            name="control"
+            x={x}
+            y={y}
+            opacity={0.85}
+            onPointerDown={(e) => start(shape.id, dir, e)}
+            onMouseEnter={(e) => setCanvasCursor(e, 'pointer')}
+            onMouseLeave={(e) => setCanvasCursor(e, '')}
+          >
+            <Circle radius={r} fill="#ffffff" stroke={ACCENT} strokeWidth={1.5 / zoom} />
+            <Line points={[-r * 0.5, 0, r * 0.5, 0]} stroke={ACCENT} strokeWidth={1.8 / zoom} lineCap="round" listening={false} />
+            <Line points={[0, -r * 0.5, 0, r * 0.5]} stroke={ACCENT} strokeWidth={1.8 / zoom} lineCap="round" listening={false} />
+          </Group>
+        )),
+      )}
+    </>
   )
 }
 
@@ -356,6 +458,8 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
       )}
 
       {singleTable && <TableControls table={singleTable} zoom={zoom} />}
+
+      <QuickConnect zoom={zoom} />
 
       {singleLinear &&
         linePointsOnBoard(singleLinear).map((p, i, all) => {
