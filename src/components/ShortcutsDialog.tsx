@@ -51,6 +51,7 @@ const SECTIONS: { title: string; items: Shortcut[] }[] = [
       ['Ctrl', "Arrow end that doesn't attach"],
       ['Shift + resize', 'Keep the shape (images: stretch)'],
       ["Ctrl + '", 'Snap to grid on/off'],
+      ['Ctrl while dragging', 'Move freely, without lining up with other shapes'],
     ],
   },
   {

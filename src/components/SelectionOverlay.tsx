@@ -38,6 +38,8 @@ import { ACCENT } from '../lib/theme'
 import { useElementsStore } from '../store/elementsStore'
 import { useUiStore } from '../store/uiStore'
 
+/** Guide lines' color: stands out from the indigo selection, on light and dark boards. */
+const GUIDE_COLOR = '#f43f5e'
 /** Shapes can't be resized smaller than this, in board pixels. */
 const MIN_SIZE = 4
 const ROTATION_SNAPS = [0, 45, 90, 135, 180, 225, 270, 315]
@@ -159,6 +161,20 @@ function ElbowHandles({ arrow, zoom }: { arrow: ArrowElement; zoom: number }) {
       />
     )
   })
+}
+
+/** While dragging: thin lines where the dragged things line up with other shapes. */
+function GuideLines({ zoom }: { zoom: number }) {
+  const guides = useUiStore((s) => s.guides)
+  return guides.map((g, i) => (
+    <Line
+      key={i}
+      points={g.axis === 'x' ? [g.at, g.from, g.at, g.to] : [g.from, g.at, g.to, g.at]}
+      stroke={GUIDE_COLOR}
+      strokeWidth={1 / zoom}
+      listening={false}
+    />
+  ))
 }
 
 /** Every match of the find bar, softly highlighted; the one shown now gets an outline. */
@@ -533,6 +549,7 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
       )}
 
       <FindHighlights zoom={zoom} />
+      <GuideLines zoom={zoom} />
 
       {singleTable && <TableControls table={singleTable} zoom={zoom} />}
 

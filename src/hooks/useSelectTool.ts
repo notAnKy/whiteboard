@@ -17,6 +17,7 @@ import { hitTest as hitTestStage } from '../lib/hitTest'
 import { snapEnabled, snapValue } from '../lib/grid'
 import { withFrameContents } from '../lib/frames'
 import { expandToGroups } from '../lib/groups'
+import { GUIDE_DISTANCE, guideTargets, snapToShapes } from '../lib/smartGuides'
 import { cellAt } from '../lib/tables'
 import { useCameraStore } from '../store/cameraStore'
 import { useElementsStore } from '../store/elementsStore'
@@ -28,7 +29,16 @@ type Gesture =
    * Dragging the selected elements. `origins` is where each one started; `box` is the box around
    * them all at the start (its corner is what lands on the grid when snapping).
    */
-  | { kind: 'move'; pointerId: number; start: Point; origins: Map<string, Point>; box: Box | null; moved: boolean }
+  | {
+      kind: 'move'
+      pointerId: number
+      start: Point
+      origins: Map<string, Point>
+      box: Box | null
+      moved: boolean
+      /** The boxes of everything not being moved, to line up with (see smartGuides). */
+      targets: Box[]
+    }
   /**
    * Dragging a selection box. `keep` is what stays selected (Shift adds to the selection).
    * `lockedId`: it started on a locked element, which offers to unlock if this turns out to be a click.
@@ -39,7 +49,8 @@ type Gesture =
  * The Select tool:
  * - Click a shape to select it (and the rest of its group); Shift + click adds or removes it;
  *   Ctrl + click picks one element inside a group
- * - Drag a selected shape (or inside the selection box) to move everything selected; with Alt, drag copies instead
+ * - Drag a selected shape (or inside the selection box) to move everything selected; with Alt, drag copies instead.
+ *   It lines up with other shapes' edges and centers on the way, with guide lines (hold Ctrl to move freely)
  * - Drag on empty space to draw a selection box; shapes fully inside it get selected
  *
  * Resize and rotate handles are Konva controls (see SelectionOverlay); this hook leaves them alone.
@@ -59,8 +70,9 @@ export function useSelectTool(stageRef: RefObject<Konva.Stage | null>) {
     const moving = elements.filter((el) => all.includes(el.id))
     for (const el of moving) origins.set(el.id, { x: el.x, y: el.y })
     const box = unionBoxes(moving.map(getElementBounds))
+    const targets = guideTargets(elements, new Set(all))
     e.currentTarget.setPointerCapture(e.pointerId)
-    gestureRef.current = { kind: 'move', pointerId: e.pointerId, start, origins, box, moved: false }
+    gestureRef.current = { kind: 'move', pointerId: e.pointerId, start, origins, box, moved: false, targets }
   }
 
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
@@ -144,6 +156,16 @@ export function useSelectTool(stageRef: RefObject<Konva.Stage | null>) {
         // The selection's top-left corner lands on the grid.
         dx = snapValue(gesture.box.x + dx) - gesture.box.x
         dy = snapValue(gesture.box.y + dy) - gesture.box.y
+      } else if (gesture.box && !(e.ctrlKey || e.metaKey)) {
+        // Line up with other shapes' edges and centers, and show guides (Ctrl: move freely).
+        const moved = { ...gesture.box, x: gesture.box.x + dx, y: gesture.box.y + dy }
+        const zoom = useCameraStore.getState().camera.zoom
+        const snap = snapToShapes(moved, gesture.targets, GUIDE_DISTANCE / zoom)
+        dx += snap.dx
+        dy += snap.dy
+        useUiStore.getState().setGuides(snap.guides)
+      } else {
+        useUiStore.getState().setGuides([])
       }
       if (!gesture.moved && (dx !== 0 || dy !== 0)) {
         // An arrow dragged without its shapes comes loose from them (a plain click leaves it attached).
@@ -171,6 +193,7 @@ export function useSelectTool(stageRef: RefObject<Konva.Stage | null>) {
     }
     gestureRef.current = null
     setMarquee(null)
+    useUiStore.getState().setGuides([])
   }
 
   /** The drag was interrupted (e.g. a second finger started a pinch): put moved elements back. */

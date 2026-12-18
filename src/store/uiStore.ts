@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { FindMatch } from '../lib/find'
+import type { Guide } from '../lib/smartGuides'
 import type { Cell } from '../lib/tables'
 
 /** Short-lived on-screen hints that aren't part of the board itself. */
@@ -25,6 +26,9 @@ type UiStore = {
   /** Whether the share-link dialog is open. */
   shareOpen: boolean
   setShareOpen: (open: boolean) => void
+  /** Guide lines shown while dragging, where the dragged things line up with others (see smartGuides). */
+  guides: Guide[]
+  setGuides: (guides: Guide[]) => void
   /** A locked element that was just clicked: a small "Unlock" button shows by it. */
   lockedHintId: string | null
   setLockedHint: (id: string | null) => void
@@ -69,6 +73,8 @@ export const useUiStore = create<UiStore>()((set) => ({
   setTemplatesOpen: (open) => set({ templatesOpen: open }),
   shareOpen: false,
   setShareOpen: (open) => set({ shareOpen: open }),
+  guides: [],
+  setGuides: (guides) => set((s) => (guides.length === 0 && s.guides.length === 0 ? s : { guides })),
   lockedHintId: null,
   setLockedHint: (id) => set({ lockedHintId: id }),
   findOpen: false,
