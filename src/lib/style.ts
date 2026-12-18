@@ -99,6 +99,7 @@ export function stylePatchFor(element: BoardElement, patch: StylePatch): Element
     const points = linePointsOnBoard(element)
     const last = points[points.length - 1]
     out.points = [0, 0, last.x - points[0].x, last.y - points[0].y]
+    out.bend = null
   }
 
   const fontSize = out.fontSize as number | undefined

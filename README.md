@@ -11,7 +11,7 @@ An infinite whiteboard that runs in the browser. Sketch ideas, draw flowcharts a
 **Drawing**
 - Rectangles, diamonds, ellipses, lines, arrows, text, sticky notes, tables and a freehand pen
 - Diagram shapes: start/end pill, input/output parallelogram, document, database cylinder, hexagon and a UML actor
-- Arrows that attach to shapes and follow them when they move, straight or with right-angle elbows
+- Arrows that attach to shapes and follow them when they move, straight or with right-angle elbows (drag an elbow's middle piece to move it, double-click it to reset)
 - Arrowheads for UML and ER diagrams: arrow, open, hollow triangle, filled and hollow diamond, dot, bar and crow's foot
 - Quick connect: hover a shape and click a **+** to add a connected copy beside it (or drag the **+** to another shape); Ctrl + arrow keys do the same
 - Labels on lines and arrows: multiplicities at the ends (`1`, `0..1`, `*`, `1..*`) with one click, and a name in the middle, all moving with the line

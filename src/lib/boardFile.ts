@@ -1,5 +1,5 @@
 import type { BoardFile } from '../store/filesStore'
-import { ARROWHEADS, type Arrowhead, DEFAULT_STYLE, type BoardElement, randomSeed } from './elements'
+import { ARROWHEADS, type Arrowhead, DEFAULT_STYLE, type BoardElement, type ElbowBend, randomSeed } from './elements'
 import { LABEL_FONT_SIZE, LABEL_SLOTS } from './lineLabels'
 import { DEFAULT_FONT_SIZE } from './text'
 import { TABLE_FONT_SIZE } from './tables'
@@ -81,6 +81,15 @@ function restoreArrowhead(value: unknown, oldFlag: unknown, oldDefault: boolean)
   return had ? 'arrow' : null
 }
 
+
+/** A moved elbow bend, if it's a sensible one. */
+function restoreBend(raw: unknown): ElbowBend | null {
+  if (typeof raw !== 'object' || raw === null) return null
+  const { axis, t } = raw as Record<string, unknown>
+  if ((axis !== 'x' && axis !== 'y') || typeof t !== 'number' || !Number.isFinite(t)) return null
+  return { axis, t: Math.min(1, Math.max(0, t)) }
+}
+
 /**
  * Turn elements read from a file or the browser back into board elements. Anything broken is left
  * out, and settings added in later versions of the app get their defaults, so older boards still open.
@@ -160,6 +169,7 @@ export function restoreElements(items: unknown[]): BoardElement[] {
           startArrowhead: restoreArrowhead(raw.startArrowhead, raw.startHead, false),
           endArrowhead: restoreArrowhead(raw.endArrowhead, raw.endHead, true),
           elbow: raw.elbow === true,
+          bend: restoreBend(raw.bend),
         }
         delete element.startHead
         delete element.endHead

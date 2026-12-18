@@ -2,8 +2,9 @@ import type Konva from 'konva'
 import type { KonvaEventObject } from 'konva/lib/Node'
 import { useEffect, useRef, useState } from 'react'
 import { Circle, Group, Layer, Line, Rect, Transformer } from 'react-konva'
-import { findBindTarget } from '../lib/arrows'
+import { bendThrough, draggableSegments, findBindTarget } from '../lib/arrows'
 import {
+  type ArrowElement,
   type BoardElement,
   type Box,
   type ElementPatch,
@@ -109,6 +110,57 @@ function setCanvasCursor(e: KonvaEventObject<MouseEvent>, cursor: string) {
 }
 
 /** Positions of the lines between consecutive sizes: [a, a+b, ...], without the last edge. */
+/**
+ * Handles on an elbow arrow's pieces: drag one to move it (an L becomes a Z), double-click to go
+ * back to the automatic route. Keyed by the way they move, so the handle being dragged stays the
+ * same when the route changes shape under it.
+ */
+function ElbowHandles({ arrow, zoom }: { arrow: ArrowElement; zoom: number }) {
+  const elements = useElementsStore((s) => s.elements)
+  const byId = new Map(elements.map((el) => [el.id, el]))
+  const segments = draggableSegments(arrow, byId)
+
+  const drag = (axis: 'x' | 'y', e: KonvaEventObject<DragEvent>) => {
+    const { elements: current, updateElement } = useElementsStore.getState()
+    const latest = current.find((el) => el.id === arrow.id)
+    if (latest?.type !== 'arrow') return
+    let p = e.target.position()
+    if (snapEnabled()) p = snapPoint(p)
+    const bend = bendThrough(latest, new Map(current.map((el) => [el.id, el])), axis, p)
+    if (bend) updateElement(arrow.id, { bend })
+  }
+
+  // A small bar along the piece, the same size on screen at any zoom.
+  const long = 18 / zoom
+  const short = 6 / zoom
+  return segments.map(({ axis, mid }) => {
+    const width = axis === 'x' ? short : long
+    const height = axis === 'x' ? long : short
+    return (
+      <Rect
+        key={axis}
+        name="control"
+        x={mid.x}
+        y={mid.y}
+        width={width}
+        height={height}
+        offsetX={width / 2}
+        offsetY={height / 2}
+        cornerRadius={short / 2}
+        stroke={ACCENT}
+        strokeWidth={1.5 / zoom}
+        fill="#ffffff"
+        hitStrokeWidth={10 / zoom}
+        draggable
+        onDragMove={(e) => drag(axis, e)}
+        onDblClick={() => useElementsStore.getState().updateElement(arrow.id, { bend: null })}
+        onMouseEnter={(e) => setCanvasCursor(e, axis === 'x' ? 'ew-resize' : 'ns-resize')}
+        onMouseLeave={(e) => setCanvasCursor(e, '')}
+      />
+    )
+  })
+}
+
 function innerLines(sizes: number[]): number[] {
   const lines: number[] = []
   let edge = 0
@@ -484,6 +536,8 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
           />
           )
         })}
+
+      {singleLinear?.type === 'arrow' && singleLinear.elbow && <ElbowHandles arrow={singleLinear} zoom={zoom} />}
 
       {marquee && (
         <Rect

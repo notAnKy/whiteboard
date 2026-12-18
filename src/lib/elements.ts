@@ -81,9 +81,17 @@ export type Arrowhead = 'arrow' | 'open' | 'triangle' | 'diamond' | 'diamond-out
 export const ARROWHEADS: Arrowhead[] = ['arrow', 'open', 'triangle', 'diamond', 'diamond-outline', 'circle', 'bar', 'crowfoot']
 
 /**
+ * Where you moved an elbow arrow's middle piece. axis 'x': it runs up and down, out of the shapes'
+ * sides, at `t` of the way across from the start to the end (0.5 = halfway). axis 'y': it runs
+ * sideways, out of their tops and bottoms, at `t` of the way down. Kept as a share of the distance,
+ * so the bend stays in proportion when the shapes move.
+ */
+export type ElbowBend = { axis: 'x' | 'y'; t: number }
+
+/**
  * A line with arrowheads whose ends can be attached to shapes, so it follows them when they move.
  * An elbow arrow goes in straight horizontal and vertical pieces; its middle points are worked out
- * from its ends (see elbowRoute).
+ * from its ends (see elbowRoute), and from `bend` if you moved its middle piece.
  */
 export type ArrowElement = BaseElement & {
   type: 'arrow'
@@ -93,6 +101,8 @@ export type ArrowElement = BaseElement & {
   startArrowhead: Arrowhead | null
   endArrowhead: Arrowhead | null
   elbow: boolean
+  /** An elbow arrow's moved middle piece; none (or null) for the automatic route. */
+  bend?: ElbowBend | null
   /** Text by the start, in the middle and by the end (multiplicities, names...). */
   labels: LineLabels
   /** Size of the labels. */
