@@ -136,3 +136,12 @@ export function measureText(
   })
   return { width: measurer.width(), height: measurer.height() }
 }
+
+/**
+ * The lines `text` is drawn as: split at line breaks and, with `maxWidth`, wrapped at word breaks
+ * exactly like the canvas does (used to write the same lines into an exported SVG).
+ */
+export function wrapLines(text: string, fontSize: number, maxWidth?: number, fontStyle: 'normal' | 'bold' = 'normal'): string[] {
+  measureText(text, fontSize, maxWidth, fontStyle)
+  return measurer.textArr.map((line) => line.text)
+}

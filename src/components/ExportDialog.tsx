@@ -1,6 +1,8 @@
 import { Copy, Download, X } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { canvasToPng, renderToCanvas } from '../lib/exportImage'
+import { svgToPdf } from '../lib/exportPdf'
+import { boardToSvg } from '../lib/exportSvg'
 import { datedName, downloadBlob } from '../lib/fileActions'
 import { useElementsStore } from '../store/elementsStore'
 import { useUiStore } from '../store/uiStore'
@@ -30,6 +32,14 @@ function ActionButton({ primary, onClick, children }: { primary?: boolean; onCli
   )
 }
 
+type Format = 'png' | 'svg' | 'pdf'
+
+const FORMATS: { id: Format; label: string; hint: string }[] = [
+  { id: 'png', label: 'PNG', hint: 'A picture, for chats, documents and slides' },
+  { id: 'svg', label: 'SVG', hint: 'Sharp at any size; opens in browsers, Figma, Inkscape and Word' },
+  { id: 'pdf', label: 'PDF', hint: 'A one-page document, sharp when zoomed or printed' },
+]
+
 /** The inside of the dialog; mounted only while open, so the preview is made fresh each time. */
 function ExportContent() {
   const setOpen = useUiStore((s) => s.setExportOpen)
@@ -37,89 +47,140 @@ function ExportContent() {
   // Subscribed so the preview is redrawn when the board changes.
   useElementsStore((s) => s.elements)
   const hasSelection = useElementsStore((s) => s.selectedIds.length > 0)
+  const [format, setFormat] = useState<Format>('png')
   const [background, setBackground] = useState(true)
   const [onlySelected, setOnlySelected] = useState(hasSelection)
   const [scale, setScale] = useState(2)
+  const [busy, setBusy] = useState(false)
 
   const options = { background, onlySelected: onlySelected && hasSelection, scale }
-  // A small picture for the preview (this only re-renders when an option or the board changes).
-  const preview = renderToCanvas({ ...options, scale: 1 })?.toDataURL() ?? null
+  // The preview: the PNG picture, or (for SVG and PDF) the SVG itself, so it shows exactly what you get.
+  const vector = format === 'png' ? null : boardToSvg(options)
+  const preview =
+    format === 'png'
+      ? (renderToCanvas({ ...options, scale: 1 })?.toDataURL() ?? null)
+      : vector && `data:image/svg+xml;charset=utf-8,${encodeURIComponent(vector.svg)}`
+
+  const done = (message: string) => {
+    setOpen(false)
+    showToast(message)
+  }
 
   const download = async () => {
-    const canvas = renderToCanvas(options)
-    if (!canvas) return
-    downloadBlob(await canvasToPng(canvas), datedName('.png'))
-    setOpen(false)
-    showToast('Picture saved to your downloads')
+    if (format === 'png') {
+      const canvas = renderToCanvas(options)
+      if (!canvas) return
+      downloadBlob(await canvasToPng(canvas), datedName('.png'))
+      return done('Picture saved to your downloads')
+    }
+    if (!vector) return
+    if (format === 'svg') {
+      downloadBlob(new Blob([vector.svg], { type: 'image/svg+xml' }), datedName('.svg'))
+      return done('SVG saved to your downloads')
+    }
+    setBusy(true)
+    try {
+      downloadBlob(await svgToPdf(vector.svg, vector.width, vector.height), datedName('.pdf'))
+      done('PDF saved to your downloads')
+    } catch {
+      showToast("Couldn't make the PDF. Try SVG or PNG instead.")
+    } finally {
+      setBusy(false)
+    }
   }
 
   const copy = async () => {
-    const canvas = renderToCanvas(options)
-    if (!canvas) return
     try {
+      if (format === 'svg') {
+        if (!vector) return
+        await navigator.clipboard.writeText(vector.svg)
+        return done('SVG code copied: paste it into a design tool or an HTML page')
+      }
+      const canvas = renderToCanvas(options)
+      if (!canvas) return
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': canvasToPng(canvas) })])
-      setOpen(false)
-      showToast('Picture copied: paste it anywhere with Ctrl+V')
+      done('Picture copied: paste it anywhere with Ctrl+V')
     } catch {
-      showToast("Couldn't copy the picture here. Use Download instead.")
+      showToast("Couldn't copy here. Use Download instead.")
     }
   }
 
   return (
     <div
       role="dialog"
-      aria-label="Export image"
+      aria-label="Export"
       className="flex w-full max-w-2xl flex-col gap-4 rounded-xl border border-neutral-200 bg-white p-6 shadow-xl sm:flex-row"
       onClick={(e) => e.stopPropagation()}
     >
       {/* Checkerboard behind the preview, so a see-through background shows as such. */}
       <div className="flex min-h-48 flex-1 items-center justify-center rounded-lg border border-neutral-200 bg-[repeating-conic-gradient(#f4f4f5_0_25%,#fff_0_50%)] bg-[length:16px_16px] p-3">
         {preview ? (
-          <img src={preview} alt="Preview of the exported picture" className="max-h-72 max-w-full object-contain" />
+          <img src={preview} alt="Preview of the export" className="max-h-72 max-w-full object-contain" />
         ) : (
           <p className="text-sm text-neutral-400">Nothing to export yet</p>
         )}
       </div>
 
-      <div className="flex w-full flex-col gap-4 sm:w-56">
+      <div className="flex w-full flex-col gap-4 sm:w-60">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-neutral-800">Export image</h2>
+          <h2 className="text-lg font-semibold text-neutral-800">Export</h2>
           <button type="button" aria-label="Close" className="rounded-md p-1 text-neutral-500 hover:bg-neutral-100" onClick={() => setOpen(false)}>
             <X size={18} />
           </button>
         </div>
-        <Toggle label="Background" checked={background} onChange={setBackground} />
-        {hasSelection && <Toggle label="Only selected" checked={onlySelected} onChange={setOnlySelected} />}
-        <div className="flex items-center justify-between text-sm text-neutral-700">
-          Size
-          <div className="flex gap-1">
-            {SCALES.map((s) => (
+        <div>
+          <div className="flex rounded-md bg-neutral-100 p-0.5" role="radiogroup" aria-label="Format">
+            {FORMATS.map((f) => (
               <button
-                key={s}
+                key={f.id}
                 type="button"
-                aria-pressed={scale === s}
-                onClick={() => setScale(s)}
-                className={`h-7 w-9 rounded-md text-xs font-medium ${scale === s ? 'bg-indigo-100 text-indigo-700' : 'text-neutral-600 hover:bg-neutral-100'}`}
+                role="radio"
+                aria-checked={format === f.id}
+                onClick={() => setFormat(f.id)}
+                className={`h-7 flex-1 rounded text-xs font-semibold ${format === f.id ? 'bg-white text-indigo-700 shadow-sm' : 'text-neutral-600 hover:text-neutral-800'}`}
               >
-                {s}×
+                {f.label}
               </button>
             ))}
           </div>
+          <p className="mt-1.5 text-xs leading-snug text-neutral-500">{FORMATS.find((f) => f.id === format)?.hint}</p>
         </div>
+        <Toggle label="Background" checked={background} onChange={setBackground} />
+        {hasSelection && <Toggle label="Only selected" checked={onlySelected} onChange={setOnlySelected} />}
+        {format === 'png' && (
+          <div className="flex items-center justify-between text-sm text-neutral-700">
+            Size
+            <div className="flex gap-1">
+              {SCALES.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={scale === s}
+                  onClick={() => setScale(s)}
+                  className={`h-7 w-9 rounded-md text-xs font-medium ${scale === s ? 'bg-indigo-100 text-indigo-700' : 'text-neutral-600 hover:bg-neutral-100'}`}
+                >
+                  {s}×
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="mt-auto flex flex-col gap-2">
           <ActionButton primary onClick={download}>
-            <Download size={16} /> Download PNG
+            <Download size={16} /> {busy ? 'Making the PDF…' : `Download ${format.toUpperCase()}`}
           </ActionButton>
-          <ActionButton onClick={copy}>
-            <Copy size={16} /> Copy to clipboard
-          </ActionButton>
+          {format !== 'pdf' && (
+            <ActionButton onClick={copy}>
+              <Copy size={16} /> {format === 'svg' ? 'Copy SVG code' : 'Copy to clipboard'}
+            </ActionButton>
+          )}
         </div>
       </div>
     </div>
   )
 }
 
-/** Save the board (or the selection) as a PNG picture, or copy it. Opened from the menu or Ctrl+Shift+E. */
+/** Save the board (or the selection) as PNG, SVG or PDF, or copy it. Opened from the menu or Ctrl+Shift+E. */
 export function ExportDialog() {
   const open = useUiStore((s) => s.exportOpen)
   const setOpen = useUiStore((s) => s.setExportOpen)

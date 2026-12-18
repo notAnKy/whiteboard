@@ -69,7 +69,7 @@ const SECTIONS: { title: string; items: Shortcut[] }[] = [
       ['Ctrl + S', 'Save (into the same file)'],
       ['Ctrl + Shift + S', 'Save as a new file'],
       ['Ctrl + O', 'Open a .board file'],
-      ['Ctrl + Shift + E', 'Export a PNG picture'],
+      ['Ctrl + Shift + E', 'Export as PNG, SVG or PDF'],
     ],
   },
   {

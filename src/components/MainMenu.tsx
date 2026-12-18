@@ -98,7 +98,7 @@ export function MainMenu() {
             onClick={pick(() => void saveBoard())}
           />
           <MenuItem icon={<FilePlus2 size={16} />} label="Save as…" keys="Ctrl+Shift+S" onClick={pick(() => void saveBoardAs())} />
-          <MenuItem icon={<Image size={16} />} label="Export image…" keys="Ctrl+Shift+E" onClick={pick(() => ui.setExportOpen(true))} />
+          <MenuItem icon={<Image size={16} />} label="Export (PNG, SVG, PDF)…" keys="Ctrl+Shift+E" onClick={pick(() => ui.setExportOpen(true))} />
           <MenuItem icon={<Link2 size={16} />} label="Share link…" onClick={pick(() => ui.setShareOpen(true))} />
           <div className="my-1 h-px bg-neutral-200" />
           <MenuItem icon={<LayoutTemplate size={16} />} label="Templates…" onClick={pick(() => ui.setTemplatesOpen(true))} />

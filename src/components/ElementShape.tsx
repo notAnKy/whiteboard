@@ -12,7 +12,7 @@ import {
   type ShapeElement,
   type TableElement,
 } from '../lib/elements'
-import { arrowheadShape, retractEnds } from '../lib/arrowheads'
+import { arrowParts } from '../lib/arrowheads'
 import { CORNER_RADIUS, dashFor, type SketchPath, sketchArrowhead, sketchLine, sketchShape } from '../lib/sketch'
 import { LABEL_SLOTS, labelBox as lineLabelBox, type LabelSlot } from '../lib/lineLabels'
 import { isPathShape, shapePath } from '../lib/shapes'
@@ -117,27 +117,6 @@ function OutlinedShape({ element, hitStrokeWidth }: { element: OutlinedShapeElem
       {sketchy && <SketchPaths paths={paths} dash={dash} />}
     </>
   )
-}
-
-/** The heads at both ends of an arrow (none for a line), and the line pulled back under them. */
-function arrowParts(element: LinearElement) {
-  const pts = element.points
-  const n = pts.length
-  if (element.type !== 'arrow' || n < 4) return { shaft: pts, heads: [] }
-  const heads = []
-  let startBack = 0
-  let endBack = 0
-  if (element.endArrowhead) {
-    const head = arrowheadShape(element.endArrowhead, [pts[n - 2], pts[n - 1]], [pts[n - 4], pts[n - 3]], element.strokeWidth)
-    heads.push(head)
-    endBack = head.retract
-  }
-  if (element.startArrowhead) {
-    const head = arrowheadShape(element.startArrowhead, [pts[0], pts[1]], [pts[2], pts[3]], element.strokeWidth)
-    heads.push(head)
-    startBack = head.retract
-  }
-  return { shaft: retractEnds(pts, startBack, endBack), heads }
 }
 
 /**
