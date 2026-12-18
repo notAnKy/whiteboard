@@ -4,7 +4,7 @@ An infinite whiteboard that runs in the browser. Sketch ideas, draw flowcharts a
 
 **Try it: [whiteboard-xi-eight.vercel.app](https://whiteboard-xi-eight.vercel.app/)**
 
-![The editor with a UML class diagram](docs/screenshots/editor.jpg)
+![The editor with a UML class diagram, an arrow selected and its line labels in the style panel](docs/screenshots/editor.jpg)
 
 ## Features
 
@@ -55,6 +55,18 @@ An infinite whiteboard that runs in the browser. Sketch ideas, draw flowcharts a
 | UML sequence diagram | Kanban board |
 | --- | --- |
 | ![A UML sequence diagram](docs/screenshots/sequence-diagram.jpg) | ![A Kanban board with sticky notes](docs/screenshots/kanban.jpg) |
+
+| Dark mode | Frames |
+| --- | --- |
+| ![An activity diagram in dark mode, with the theme switch in the menu](docs/screenshots/dark-mode.jpg) | ![Two named frames on one board, with the frames list open](docs/screenshots/frames.jpg) |
+
+| Export as PNG, SVG or PDF | Find on board |
+| --- | --- |
+| ![The export dialog, exporting one frame as SVG](docs/screenshots/export.jpg) | ![Find on board highlighting every match of "order"](docs/screenshots/find.jpg) |
+
+| Alignment guides | Laser pointer |
+| --- | --- |
+| ![Pink guide lines while a box is dragged into line with others](docs/screenshots/guides.jpg) | ![The laser pointer's fading red trail circling a class](docs/screenshots/laser.jpg) |
 
 ## Getting started
 
