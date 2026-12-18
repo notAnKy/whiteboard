@@ -487,6 +487,8 @@ export function SelectionOverlay({ zoom, marquee }: Props) {
         keepRatio={selectedIds.length > 1 || singleText || singleImage}
         shiftBehavior={singleImage ? 'inverted' : 'default'}
         enabledAnchors={singleText ? CORNER_ANCHORS : ALL_ANCHORS}
+        // Frames don't turn.
+        rotateEnabled={!selected.some((el) => el.type === 'frame')}
         ignoreStroke
         // Handles sit just outside the shape, or right on its edges while snapping (so the edges land on the grid).
         padding={snapping ? 0 : 4}

@@ -25,6 +25,9 @@ type UiStore = {
   /** Whether the share-link dialog is open. */
   shareOpen: boolean
   setShareOpen: (open: boolean) => void
+  /** A locked element that was just clicked: a small "Unlock" button shows by it. */
+  lockedHintId: string | null
+  setLockedHint: (id: string | null) => void
   /** Whether the find bar (Ctrl + F) is open. */
   findOpen: boolean
   setFindOpen: (open: boolean) => void
@@ -32,6 +35,13 @@ type UiStore = {
   findMatches: FindMatch[]
   findIndex: number
   setFindResults: (matches: FindMatch[], index: number) => void
+  /** The frame last jumped to (Page Up / Page Down go on from it). */
+  currentFrameId: string | null
+  setCurrentFrame: (id: string | null) => void
+  /** A frame to export: the export dialog opens set to it. */
+  exportFrameId: string | null
+  /** Open the export dialog for just this frame. */
+  exportFrame: (id: string) => void
   /** Whether the export-image dialog is open. */
   exportOpen: boolean
   setExportOpen: (open: boolean) => void
@@ -59,11 +69,17 @@ export const useUiStore = create<UiStore>()((set) => ({
   setTemplatesOpen: (open) => set({ templatesOpen: open }),
   shareOpen: false,
   setShareOpen: (open) => set({ shareOpen: open }),
+  lockedHintId: null,
+  setLockedHint: (id) => set({ lockedHintId: id }),
   findOpen: false,
   setFindOpen: (open) => set(open ? { findOpen: true } : { findOpen: false, findMatches: [], findIndex: 0 }),
   findMatches: [],
   findIndex: 0,
   setFindResults: (matches, index) => set({ findMatches: matches, findIndex: index }),
+  currentFrameId: null,
+  setCurrentFrame: (id) => set({ currentFrameId: id }),
+  exportFrameId: null,
+  exportFrame: (id) => set({ exportFrameId: id, exportOpen: true }),
   exportOpen: false,
   setExportOpen: (open) => set({ exportOpen: open }),
   toast: null,

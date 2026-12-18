@@ -3,6 +3,7 @@ import { type PointerEvent, type RefObject, useRef } from 'react'
 import type { Point } from '../lib/camera'
 import { localPoint } from '../lib/dom'
 import { hitTest } from '../lib/hitTest'
+import { isLocked } from '../lib/elements'
 import { useElementsStore } from '../store/elementsStore'
 import { useToolStore } from '../store/toolStore'
 import { useUiStore } from '../store/uiStore'
@@ -34,7 +35,10 @@ export function useEraserTool(stageRef: RefObject<Konva.Stage | null>) {
     const before = drag.touched.size
     for (const probe of PROBES) {
       const hit = hitTest(stageRef.current, { x: screen.x + probe.x, y: screen.y + probe.y })
-      if (hit?.kind === 'element') drag.touched.add(hit.id)
+      // Locked elements can't be erased.
+      if (hit?.kind === 'element' && !isLocked(useElementsStore.getState().elements.find((el) => el.id === hit.id))) {
+        drag.touched.add(hit.id)
+      }
     }
     if (drag.touched.size !== before) useUiStore.getState().setErasing([...drag.touched])
   }

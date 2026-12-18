@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { rerouteArrows } from '../lib/arrows'
-import type { BoardElement, ElementPatch } from '../lib/elements'
+import { withFrameContents } from '../lib/frames'
+import { type BoardElement, type ElementPatch, isLocked, selectableIds } from '../lib/elements'
 import type { LabelSlot } from '../lib/lineLabels'
 import type { Cell } from '../lib/tables'
 
@@ -28,6 +29,10 @@ type ElementsStore = {
   clearSelection: () => void
   selectAll: () => void
   deleteSelected: () => void
+  /** Lock the selected elements (they can't be selected or changed until unlocked); returns how many. */
+  lockSelected: () => number
+  /** Unlock these elements and select them. */
+  unlock: (ids: string[]) => void
   /** Move the selected elements by (dx, dy) board pixels. */
   moveSelected: (dx: number, dy: number) => void
   /** Change where the selected elements sit in the stack: on top of everything, at the bottom, or one step. */
@@ -109,11 +114,12 @@ export const useElementsStore = create<ElementsStore>()((set) => ({
       }
     }),
 
-  setSelection: (ids) => set({ selectedIds: ids }),
+  // Locked elements never get selected, so nothing that acts on the selection can change them.
+  setSelection: (ids) => set((s) => ({ selectedIds: selectableIds(s.elements, ids) })),
 
   clearSelection: () => set((s) => (s.selectedIds.length === 0 ? s : { selectedIds: [] })),
 
-  selectAll: () => set((s) => ({ selectedIds: s.elements.map((el) => el.id) })),
+  selectAll: () => set((s) => ({ selectedIds: s.elements.filter((el) => !isLocked(el)).map((el) => el.id) })),
 
   deleteSelected: () =>
     set((s) => {
@@ -121,12 +127,34 @@ export const useElementsStore = create<ElementsStore>()((set) => ({
       return { ...withArrows(s.elements.filter((el) => !selected.has(el.id))), selectedIds: [] }
     }),
 
+  lockSelected: () => {
+    let count = 0
+    set((s) => {
+      const selected = new Set(s.selectedIds)
+      count = selected.size
+      if (!count) return s
+      return { elements: s.elements.map((el) => (selected.has(el.id) ? { ...el, locked: true } : el)), selectedIds: [] }
+    })
+    return count
+  },
+
+  unlock: (ids) =>
+    set((s) => {
+      const unlocking = new Set(ids)
+      return {
+        elements: s.elements.map((el) => (unlocking.has(el.id) && el.locked ? { ...el, locked: false } : el)),
+        selectedIds: ids,
+      }
+    }),
+
   moveSelected: (dx, dy) =>
     set((s) => {
-      const elements = applyPatches(s.elements, detachPatches(s.elements, s.selectedIds))
+      // A frame takes what's in it along.
+      const moving = withFrameContents(s.elements, s.selectedIds)
+      const elements = applyPatches(s.elements, detachPatches(s.elements, moving))
       const patches: Record<string, ElementPatch> = {}
       for (const el of elements) {
-        if (s.selectedIds.includes(el.id)) patches[el.id] = { x: el.x + dx, y: el.y + dy }
+        if (moving.includes(el.id)) patches[el.id] = { x: el.x + dx, y: el.y + dy }
       }
       return withArrows(applyPatches(elements, patches))
     }),

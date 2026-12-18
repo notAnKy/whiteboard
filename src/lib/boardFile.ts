@@ -68,6 +68,7 @@ const BOX_TYPES = [
   'hexagon',
   'pill',
   'actor',
+  'frame',
 ]
 
 /**
@@ -114,6 +115,7 @@ export function restoreElements(items: unknown[]): BoardElement[] {
       opacity: isNumber(raw.opacity) ? Math.min(1, Math.max(0, raw.opacity)) : 1,
       seed: isNumber(raw.seed) ? raw.seed : randomSeed(),
       groupIds: Array.isArray(raw.groupIds) ? raw.groupIds.filter(isString) : [],
+      locked: raw.locked === true,
     } as Raw
 
     let element: Raw | null = null

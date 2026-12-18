@@ -2,6 +2,7 @@ import {
   Circle,
   Diamond,
   Eraser,
+  Frame,
   Hand,
   ImagePlus,
   LayoutTemplate,
@@ -45,6 +46,7 @@ const TOOL_BUTTONS: ToolButton[] = [
   { tool: 'text', label: 'Text', keys: 'T or 7', number: 7, Icon: Type },
   { tool: 'sticky', label: 'Sticky note', keys: 'S or 8', number: 8, Icon: StickyNote },
   { tool: 'table', label: 'Table', keys: 'B', Icon: Table2 },
+  { tool: 'frame', label: 'Frame (a named area: slides, or several diagrams on one board)', keys: 'F', Icon: Frame },
   { tool: 'pen', label: 'Pen', keys: 'P or 9', number: 9, Icon: Pencil },
   { tool: 'eraser', label: 'Eraser', keys: 'E or 0', number: 0, Icon: Eraser },
 ]

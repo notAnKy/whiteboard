@@ -33,6 +33,8 @@ An infinite whiteboard that runs in the browser. Sketch ideas, draw flowcharts a
 **Saving**
 - Your board is saved in the browser automatically and comes back when you return
 - Save to a `.board` file on your computer and open it again later. In Chrome and Edge, Ctrl+S saves straight back into the same file
+- Frames: named areas, like slides or separate diagrams on one board. What's inside moves with the frame; jump between frames (Page Down / Page Up) and export one on its own
+- Lock things so they can't be moved or changed by accident (Ctrl+Shift+L; click a locked thing to unlock it)
 - Find on board (Ctrl+F): search the text in shapes, notes, tables and line labels, and jump from match to match
 - Export the board, or just the selection, as PNG, SVG or PDF (SVG and PDF stay sharp at any size)
 - Share a link that opens a copy of the board: the board travels inside the link, so nothing is stored on a server

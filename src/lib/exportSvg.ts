@@ -3,8 +3,13 @@ import { useFilesStore } from '../store/filesStore'
 import { arrowParts } from './arrowheads'
 import {
   type BoardElement,
+  type Box,
   type BoxElement,
+  drawOrder,
+  frameBox,
+  frameTitleOffset,
   getElementBounds,
+  isFrame,
   hasLabel,
   isLinear,
   type LinearElement,
@@ -180,6 +185,14 @@ function elementSvg(el: BoardElement): string {
     return boxGroup(el, inner)
   }
 
+  if (el.type === 'frame') {
+    // The outline, and the name above it.
+    const offset = frameTitleOffset(el)
+    const outline = `<rect ${attrs({ width: el.width, height: el.height, rx: 4, fill: 'none', stroke: el.strokeColor, 'stroke-width': el.strokeWidth })}/>`
+    const title = textSvg([el.text || 'Frame'], { x: 0, y: -offset, width: el.width, height: el.fontSize * LINE_HEIGHT }, { fontSize: el.fontSize, color: el.strokeColor })
+    return boxGroup(el, outline + title)
+  }
+
   // Shapes, sticky notes and text.
   let inner = ''
   if (el.type === 'sticky') {
@@ -203,22 +216,45 @@ export type SvgOptions = {
   background: boolean
   /** Only the selected elements (otherwise everything). */
   onlySelected: boolean
+  /** Just this frame: exactly its area, with what's in it (cut off at its edges), and without its outline and name. */
+  frameId?: string | null
 }
 
-/** The board (or the selection) as an SVG document, cropped to the drawing. Null if there's nothing to export. */
-export function boardToSvg({ background, onlySelected }: SvgOptions): { svg: string; width: number; height: number } | null {
+function overlaps(a: Box, b: Box): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+}
+
+/** The board (or the selection, or one frame) as an SVG document, cropped to the drawing. Null if there's nothing to export. */
+export function boardToSvg({ background, onlySelected, frameId }: SvgOptions): { svg: string; width: number; height: number } | null {
   const { elements, selectedIds } = useElementsStore.getState()
-  const included = onlySelected ? elements.filter((el) => selectedIds.includes(el.id)) : elements
-  const box = unionBoxes(included.map(getElementBounds))
-  if (!box) return null
-  const width = n(box.width + PADDING * 2)
-  const height = n(box.height + PADDING * 2)
-  const body = included.map(elementSvg).join('\n')
+  const frame = frameId ? elements.find((el) => el.id === frameId) : undefined
+
+  let included: BoardElement[]
+  let area: Box | null
+  if (isFrame(frame)) {
+    area = frameBox(frame)
+    const inFrame = area
+    included = elements.filter((el) => !isFrame(el) && overlaps(getElementBounds(el), inFrame))
+  } else {
+    included = onlySelected ? elements.filter((el) => selectedIds.includes(el.id)) : elements
+    const drawing = unionBoxes(included.map(getElementBounds))
+    area = drawing && { x: drawing.x - PADDING, y: drawing.y - PADDING, width: drawing.width + PADDING * 2, height: drawing.height + PADDING * 2 }
+  }
+  if (!area) return null
+
+  const width = n(area.width)
+  const height = n(area.height)
+  const box = { x: n(area.x), y: n(area.y), width, height }
+  const body = drawOrder(included).map(elementSvg).join('\n')
   const svg = [
-    `<svg xmlns="http://www.w3.org/2000/svg" ${attrs({ width, height, viewBox: `${n(box.x - PADDING)} ${n(box.y - PADDING)} ${width} ${height}` })}>`,
-    '<defs><filter id="sticky-shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.18"/></filter></defs>',
-    background ? `<rect ${attrs({ x: box.x - PADDING, y: box.y - PADDING, width, height, fill: '#ffffff' })}/>` : '',
+    `<svg xmlns="http://www.w3.org/2000/svg" ${attrs({ width, height, viewBox: `${box.x} ${box.y} ${width} ${height}` })}>`,
+    '<defs><filter id="sticky-shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.18"/></filter>',
+    `<clipPath id="area"><rect ${attrs(box)}/></clipPath></defs>`,
+    background ? `<rect ${attrs({ ...box, fill: '#ffffff' })}/>` : '',
+    // Cut off at the edges (only matters for a frame, where things can stick out).
+    `<g clip-path="url(#area)">`,
     body,
+    '</g>',
     '</svg>',
   ].join('\n')
   return { svg, width, height }

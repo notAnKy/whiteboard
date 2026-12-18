@@ -1,5 +1,6 @@
 import { Layer } from 'react-konva'
 import { useElementsStore } from '../store/elementsStore'
+import { drawOrder } from '../lib/elements'
 import { useDarkMode } from '../lib/theme'
 import { useUiStore } from '../store/uiStore'
 import { ElementShape } from './ElementShape'
@@ -22,7 +23,7 @@ export function ElementsLayer({ zoom }: { zoom: number }) {
 
   return (
     <Layer name="elements-layer">
-      {elements.map((element) => (
+      {drawOrder(elements).map((element) => (
         <ElementShape
           key={element.id}
           element={element}

@@ -10,6 +10,8 @@ export type ExportOptions = {
   onlySelected: boolean
   /** 1, 2 or 3 picture pixels per board pixel. */
   scale: number
+  /** Just this frame (see boardToSvg). */
+  frameId?: string | null
 }
 
 /**
@@ -17,8 +19,8 @@ export type ExportOptions = {
  * as SVG and PDF export, so all three match and always use the board's own colors (in dark mode too).
  * Null if there's nothing to draw.
  */
-export async function renderToCanvas({ background, onlySelected, scale }: ExportOptions): Promise<HTMLCanvasElement | null> {
-  const vector = boardToSvg({ background, onlySelected })
+export async function renderToCanvas({ background, onlySelected, scale, frameId }: ExportOptions): Promise<HTMLCanvasElement | null> {
+  const vector = boardToSvg({ background, onlySelected, frameId })
   if (!vector) return null
   const pixels = Math.min(scale, MAX_SIDE / Math.max(vector.width, vector.height))
 

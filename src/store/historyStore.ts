@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { BoardElement } from '../lib/elements'
+import { type BoardElement, selectableIds } from '../lib/elements'
 import { useElementsStore } from './elementsStore'
 import { useUiStore } from './uiStore'
 
@@ -73,7 +73,7 @@ function restore(snapshot: Snapshot) {
   restoring = true
   useElementsStore.setState((s) => ({
     elements: snapshot.elements,
-    selectedIds: changedIds(s.elements, snapshot.elements),
+    selectedIds: selectableIds(snapshot.elements, changedIds(s.elements, snapshot.elements)),
     editingId: null,
     editingCell: null,
     editingLabel: null,

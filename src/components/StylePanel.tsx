@@ -12,7 +12,9 @@ import {
   Palette,
   PanelLeftClose,
   ChevronUp,
+  Download,
   Group,
+  Lock,
   SendToBack,
   Ungroup,
 } from 'lucide-react'
@@ -20,12 +22,14 @@ import { type ReactNode, useState } from 'react'
 import type { FillStyle, Roughness, StrokeStyle } from '../lib/elements'
 import { alignSelection, canAlign, canDistribute, distributeSelection } from '../lib/align'
 import { canGroup, canUngroup, groupSelection, ungroupSelection } from '../lib/groups'
+import { lockSelection } from '../lib/lock'
 import { MULTIPLICITIES } from '../lib/lineLabels'
 import { displayColor, useDarkMode } from '../lib/theme'
 import { applyStyle, type ElementKind, setLineLabel, settingOf, settingsFor, type StyleKey, type StylePatch, toolKind } from '../lib/style'
 import { ArrowheadPicker } from './ArrowheadPicker'
 import { useElementsStore } from '../store/elementsStore'
 import { type CurrentStyle, useStyleStore } from '../store/styleStore'
+import { useUiStore } from '../store/uiStore'
 import { useToolStore } from '../store/toolStore'
 
 const STROKE_COLORS = ['#1e1e1e', '#e5484d', '#30a46c', '#3e63dd', '#f76b15', '#8e4ec6']
@@ -426,6 +430,35 @@ export function StylePanel() {
               </OptionButton>
             </>
           )}
+        </Section>
+      )}
+
+      {targets.length === 1 && targets[0].type === 'frame' && !editingId && (
+        <Section title="Frame">
+          <button
+            type="button"
+            title="Save just this frame as PNG, SVG or PDF"
+            onMouseDown={keepFocus}
+            onClick={() => useUiStore.getState().exportFrame(targets[0].id)}
+            className="flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-neutral-700 hover:bg-neutral-100"
+          >
+            <Download size={15} strokeWidth={1.75} /> Export this frame
+          </button>
+          <p className="text-xs leading-snug text-neutral-500">Double-click its name to rename it. What's inside moves with it.</p>
+        </Section>
+      )}
+
+      {targets.length > 0 && !editingId && (
+        <Section title="Lock">
+          <button
+            type="button"
+            title="Lock (Ctrl + Shift + L): it can't be moved, resized, deleted or edited until you unlock it"
+            onMouseDown={keepFocus}
+            onClick={lockSelection}
+            className="flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-neutral-700 hover:bg-neutral-100"
+          >
+            <Lock size={15} strokeWidth={1.75} /> Lock {targets.length > 1 ? 'these' : 'this'}
+          </button>
         </Section>
       )}
 

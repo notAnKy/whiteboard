@@ -5,6 +5,7 @@ import {
   type BoardElement,
   type BoxElement,
   type FreedrawElement,
+  frameTitleOffset,
   hasLabel,
   type ImageElement,
   isLinear,
@@ -72,7 +73,7 @@ function SketchPaths({ paths, dash }: { paths: SketchPath[]; dash?: number[] }) 
   )
 }
 
-type OutlinedShapeElement = ShapeElement & { type: Exclude<ShapeElement['type'], 'sticky' | 'text'> }
+type OutlinedShapeElement = ShapeElement & { type: Exclude<ShapeElement['type'], 'sticky' | 'text' | 'frame'> }
 
 /**
  * A rectangle, ellipse, diamond, or one of the outline shapes (cylinder, actor...). The plain Konva shape is always there as the click target
@@ -318,6 +319,48 @@ function boxGroupProps(element: BoxElement) {
  * them around the middle. Wrapped in memo so that while you change one shape, the
  * others don't redraw.
  */
+/**
+ * A frame: a thin outline, with its name above it. Only the outline and the name can be clicked,
+ * so inside it you can draw, select and click through to the board as usual.
+ * The name is a separate piece (also named "element", with the frame's id, so clicking it picks
+ * the frame) so the resize handles fit the outline alone. Frames don't turn, so it needs no rotation.
+ */
+function FrameShape({ element, hitStrokeWidth, editing, opacity }: { element: ShapeElement; hitStrokeWidth: number; editing: boolean; opacity: number }) {
+  const offset = frameTitleOffset(element)
+  return (
+    <>
+      <Group {...boxGroupProps(element)} opacity={opacity}>
+        <Rect
+          width={element.width}
+          height={element.height}
+          stroke={element.strokeColor}
+          strokeWidth={element.strokeWidth}
+          cornerRadius={4}
+          hitStrokeWidth={Math.max(hitStrokeWidth, 1)}
+          fillEnabled={false}
+          perfectDrawEnabled={false}
+        />
+      </Group>
+      <Text
+        name="element"
+        id={element.id}
+        x={element.x}
+        y={element.y - offset}
+        opacity={opacity}
+        text={element.text || 'Frame'}
+        fontSize={element.fontSize}
+        fontFamily={FONT_FAMILY}
+        lineHeight={LINE_HEIGHT}
+        fontStyle="500"
+        fill={element.strokeColor}
+        wrap="none"
+        visible={!editing}
+        perfectDrawEnabled={false}
+      />
+    </>
+  )
+}
+
 export const ElementShape = memo(function ElementShape({
   element: stored,
   hitStrokeWidth,
@@ -362,6 +405,10 @@ export const ElementShape = memo(function ElementShape({
         <TableShape element={element} editingCell={editingCell} dark={dark} />
       </Group>
     )
+  }
+
+  if (element.type === 'frame') {
+    return <FrameShape element={element} hitStrokeWidth={hitStrokeWidth} editing={editing} opacity={opacity} />
   }
 
   const { width: w, height: h } = element

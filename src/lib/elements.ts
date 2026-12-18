@@ -3,10 +3,13 @@ import { labelBoxes, type LineLabels } from './lineLabels'
 
 /** Extra diagram shapes, drawn from an SVG outline (see lib/shapes.ts). */
 export type PathShapeType = 'parallelogram' | 'cylinder' | 'document' | 'hexagon' | 'pill' | 'actor'
-/** Box-shaped element kinds. Text is a box too: it just has no outline. */
-export type ShapeType = 'rectangle' | 'diamond' | 'ellipse' | 'sticky' | 'text' | PathShapeType
-/** Shapes that show their text as a label inside them (everything boxy except plain text). */
-export type LabelShapeType = Exclude<ShapeType, 'text'>
+/**
+ * Box-shaped element kinds. Text is a box too: it just has no outline. A frame is a named area
+ * (its name is its `text`, shown above it) that carries what's inside it when moved.
+ */
+export type ShapeType = 'rectangle' | 'diamond' | 'ellipse' | 'sticky' | 'text' | 'frame' | PathShapeType
+/** Shapes that show their text as a label inside them (everything boxy except plain text and frames). */
+export type LabelShapeType = Exclude<ShapeType, 'text' | 'frame'>
 
 export type StrokeStyle = 'solid' | 'dashed' | 'dotted'
 /** How a sketchy shape's background is filled: lines, crossed lines, or solid color. */
@@ -35,6 +38,11 @@ type BaseElement = {
    * the whole outermost group.
    */
   groupIds: string[]
+  /**
+   * Locked (Ctrl + Shift + L): can't be selected, moved, resized, deleted or edited until it's
+   * unlocked again. Clicking it offers to unlock it. Missing means unlocked.
+   */
+  locked?: boolean
 }
 
 /** The look of an element, as set in the style panel. */
@@ -213,7 +221,44 @@ export function isShape(element: BoardElement): element is ShapeElement {
 }
 
 export function hasLabel(element: BoardElement): element is ShapeElement & { type: LabelShapeType } {
-  return isShape(element) && element.type !== 'text'
+  return isShape(element) && element.type !== 'text' && element.type !== 'frame'
+}
+
+/** A frame: a named area of the board (see ShapeType). */
+export function isFrame(element: BoardElement | undefined): element is ShapeElement & { type: 'frame' } {
+  return element?.type === 'frame'
+}
+
+/** Frames' outline color, name size, and the size a click with the frame tool makes (16:9, like a slide). */
+export const FRAME_COLOR = '#9ca3af'
+export const FRAME_FONT_SIZE = 14
+export const FRAME_SIZE = { width: 800, height: 450 }
+
+/** How far above a frame its name sits: one line of text (line height 1.25, as in lib/text) and a small gap. */
+export function frameTitleOffset(frame: { fontSize: number }): number {
+  return frame.fontSize * 1.25 + 6
+}
+
+/** A frame's own area (without its name above it). */
+export function frameBox(frame: ShapeElement): Box {
+  return { x: frame.x, y: frame.y, width: frame.width, height: frame.height }
+}
+
+/** Elements in the order they're drawn: frames at the back (under everything), then the rest in their own order. */
+export function drawOrder(elements: BoardElement[]): BoardElement[] {
+  if (!elements.some(isFrame)) return elements
+  return [...elements.filter(isFrame), ...elements.filter((el) => !isFrame(el))]
+}
+
+/** Whether the element is locked against changes (see BaseElement.locked). */
+export function isLocked(element: BoardElement | undefined): boolean {
+  return element?.locked === true
+}
+
+/** The ids among `ids` that can be selected: locked elements can't. */
+export function selectableIds(elements: BoardElement[], ids: string[]): string[] {
+  const locked = new Set(elements.filter(isLocked).map((el) => el.id))
+  return locked.size ? ids.filter((id) => !locked.has(id)) : ids
 }
 
 /**
@@ -282,7 +327,9 @@ export function getElementBounds(element: BoardElement): Box {
   const halfH = (width / 2) * sin + (height / 2) * cos
   const cx = x + width / 2
   const cy = y + height / 2
-  return { x: cx - halfW, y: cy - halfH, width: halfW * 2, height: halfH * 2 }
+  // A frame's name sits above it, and counts as part of it.
+  const title = element.type === 'frame' ? frameTitleOffset(element) : 0
+  return { x: cx - halfW, y: cy - halfH - title, width: halfW * 2, height: halfH * 2 + title }
 }
 
 /** The box around all the given boxes, or null if there are none. */

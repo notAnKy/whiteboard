@@ -7,6 +7,10 @@ import { snapPoint } from '../lib/grid'
 import {
   type BoardElement,
   boxFromDrag,
+  FRAME_COLOR,
+  FRAME_FONT_SIZE,
+  FRAME_SIZE,
+  isFrame,
   isShape,
   linePatchFromPoints,
   snapAngle,
@@ -71,6 +75,28 @@ function makeElement(
   const labels = { labels: NO_LABELS, fontSize: LABEL_FONT_SIZE }
   if (tool === 'line') return { id, type: 'line', x, y, points: [0, 0, 0, 0], ...labels, ...style }
   if (tool === 'table') return makeTable(id, x, y, style)
+  if (tool === 'frame') {
+    // Named "Frame 1", "Frame 2"... after the frames already on the board.
+    const count = useElementsStore.getState().elements.filter(isFrame).length
+    return {
+      id,
+      type: 'frame',
+      x,
+      y,
+      width: 0,
+      height: 0,
+      rotation: 0,
+      text: `Frame ${count + 1}`,
+      fontSize: FRAME_FONT_SIZE,
+      ...style,
+      strokeColor: FRAME_COLOR,
+      fillColor: 'transparent',
+      strokeWidth: 1,
+      strokeStyle: 'solid',
+      roughness: 0,
+      opacity: 1,
+    }
+  }
   if (tool === 'arrow') {
     return {
       id,
@@ -246,6 +272,15 @@ export function useDrawingTool() {
         y: drawing.start.y - half,
         width: STICKY_SIZE,
         height: STICKY_SIZE,
+      })
+      tooSmall = false
+    }
+    if (tooSmall && drawing.tool === 'frame') {
+      // A click places a slide-sized frame centered where you clicked.
+      updateElement(drawing.id, {
+        x: drawing.start.x - FRAME_SIZE.width / 2,
+        y: drawing.start.y - FRAME_SIZE.height / 2,
+        ...FRAME_SIZE,
       })
       tooSmall = false
     }

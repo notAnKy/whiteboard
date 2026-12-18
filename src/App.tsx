@@ -6,6 +6,8 @@ import { ExportDialog } from './components/ExportDialog'
 import { ShareDialog } from './components/ShareDialog'
 import { HistoryControls, SnapToggle } from './components/HistoryControls'
 import { FindBar } from './components/FindBar'
+import { FramesMenu } from './components/FramesMenu'
+import { LockedHint } from './components/LockedHint'
 import { MainMenu } from './components/MainMenu'
 import { ShortcutsDialog } from './components/ShortcutsDialog'
 import { TemplatesDialog } from './components/TemplatesDialog'
@@ -97,6 +99,7 @@ export default function App() {
         <ZoomControls />
         <HistoryControls />
         <SnapToggle />
+        <FramesMenu />
       </div>
       <button
         type="button"
@@ -107,6 +110,7 @@ export default function App() {
       >
         <CircleHelp size={18} />
       </button>
+      <LockedHint />
       <FindBar />
       <MainMenu />
       <ShortcutsDialog />

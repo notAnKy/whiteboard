@@ -9,11 +9,13 @@ import {
   boxFromDrag,
   type ElementPatch,
   getElementBounds,
+  isLocked,
   unionBoxes,
 } from '../lib/elements'
 import { localPoint } from '../lib/dom'
 import { hitTest as hitTestStage } from '../lib/hitTest'
 import { snapEnabled, snapValue } from '../lib/grid'
+import { withFrameContents } from '../lib/frames'
 import { expandToGroups } from '../lib/groups'
 import { cellAt } from '../lib/tables'
 import { useCameraStore } from '../store/cameraStore'
@@ -27,8 +29,11 @@ type Gesture =
    * them all at the start (its corner is what lands on the grid when snapping).
    */
   | { kind: 'move'; pointerId: number; start: Point; origins: Map<string, Point>; box: Box | null; moved: boolean }
-  /** Dragging a selection box. `keep` is what stays selected (Shift adds to the selection). */
-  | { kind: 'marquee'; pointerId: number; start: Point; keep: string[] }
+  /**
+   * Dragging a selection box. `keep` is what stays selected (Shift adds to the selection).
+   * `lockedId`: it started on a locked element, which offers to unlock if this turns out to be a click.
+   */
+  | { kind: 'marquee'; pointerId: number; start: Point; keep: string[]; lockedId?: string; dragged: boolean }
 
 /**
  * The Select tool:
@@ -46,9 +51,12 @@ export function useSelectTool(stageRef: RefObject<Konva.Stage | null>) {
 
   const hitTest = (screen: Point) => hitTestStage(stageRef.current, screen)
 
-  const startMove = (e: PointerEvent<HTMLElement>, start: Point, ids: string[]) => {
+  /** Start dragging `ids`, and what's inside any frame among them (already added when copying with Alt). */
+  const startMove = (e: PointerEvent<HTMLElement>, start: Point, ids: string[], addFrameContents = true) => {
     const origins = new Map<string, Point>()
-    const moving = useElementsStore.getState().elements.filter((el) => ids.includes(el.id))
+    const { elements } = useElementsStore.getState()
+    const all = addFrameContents ? withFrameContents(elements, ids) : ids
+    const moving = elements.filter((el) => all.includes(el.id))
     for (const el of moving) origins.set(el.id, { x: el.x, y: el.y })
     const box = unionBoxes(moving.map(getElementBounds))
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -59,10 +67,13 @@ export function useSelectTool(stageRef: RefObject<Konva.Stage | null>) {
     if (e.button !== 0 || gestureRef.current || useToolStore.getState().tool !== 'select') return
     const screen = localPoint(e)
     const world = screenToWorld(useCameraStore.getState().camera, screen)
-    const hit = hitTest(screen)
-    if (hit?.kind === 'control') return // a resize/rotate handle: Konva handles that drag
-
     const store = useElementsStore.getState()
+    const rawHit = hitTest(screen)
+    if (rawHit?.kind === 'control') return // a resize/rotate handle: Konva handles that drag
+    useUiStore.getState().setLockedHint(null)
+    // A locked element acts like empty board: dragging on it draws a selection box.
+    const lockedId = rawHit && isLocked(store.elements.find((el) => el.id === rawHit.id)) ? rawHit.id : undefined
+    const hit = lockedId ? null : rawHit
     const selected = store.selectedIds
 
     if (hit) {
@@ -86,20 +97,23 @@ export function useSelectTool(stageRef: RefObject<Konva.Stage | null>) {
         next = picked
       }
       store.setSelection(next)
-      startMove(e, world, e.altKey ? duplicateInPlace(next) : next)
+      // Alt copies, a frame with what's in it.
+      if (e.altKey) startMove(e, world, duplicateInPlace(withFrameContents(store.elements, next)), false)
+      else startMove(e, world, next)
       return
     }
 
     // Empty space inside the selection box (e.g. the middle of an unfilled shape) still drags it.
     const selectionBox = unionBoxes(store.elements.filter((el) => selected.includes(el.id)).map(getElementBounds))
     if (!e.shiftKey && selectionBox && boxContainsPoint(selectionBox, world)) {
-      startMove(e, world, e.altKey ? duplicateInPlace(selected) : selected)
+      if (e.altKey) startMove(e, world, duplicateInPlace(withFrameContents(store.elements, selected)), false)
+      else startMove(e, world, selected)
       return
     }
 
     if (!e.shiftKey) store.clearSelection()
     e.currentTarget.setPointerCapture(e.pointerId)
-    gestureRef.current = { kind: 'marquee', pointerId: e.pointerId, start: world, keep: e.shiftKey ? selected : [] }
+    gestureRef.current = { kind: 'marquee', pointerId: e.pointerId, start: world, keep: e.shiftKey ? selected : [], lockedId, dragged: false }
   }
 
   const onPointerMove = (e: PointerEvent<HTMLElement>) => {
@@ -107,8 +121,12 @@ export function useSelectTool(stageRef: RefObject<Konva.Stage | null>) {
     const screen = localPoint(e)
 
     if (!gesture) {
-      // Just hovering: show the move cursor over shapes, and remember the shape for quick connect.
-      const hit = useToolStore.getState().tool === 'select' && e.buttons === 0 ? hitTest(screen) : null
+      // Just hovering: show the move cursor over shapes, and remember the shape for quick connect (not locked ones).
+      let hit = useToolStore.getState().tool === 'select' && e.buttons === 0 ? hitTest(screen) : null
+      if (hit?.kind === 'element') {
+        const id = hit.id
+        if (isLocked(useElementsStore.getState().elements.find((el) => el.id === id))) hit = null
+      }
       setHoveringElement(hit?.kind === 'element')
       // Over a control (like a quick-connect + button), the shape stays "hovered" so its buttons stay up.
       if (hit?.kind !== 'control') useUiStore.getState().setHoverId(hit?.kind === 'element' ? hit.id : null)
@@ -137,6 +155,7 @@ export function useSelectTool(stageRef: RefObject<Konva.Stage | null>) {
       store.updateElements(patches)
     } else {
       const box = boxFromDrag(gesture.start, world, false)
+      gesture.dragged ||= box.width * useCameraStore.getState().camera.zoom > 3 || box.height * useCameraStore.getState().camera.zoom > 3
       setMarquee(box)
       const inside = store.elements.filter((el) => boxContainsBox(box, getElementBounds(el))).map((el) => el.id)
       store.setSelection([...new Set([...gesture.keep, ...expandToGroups(store.elements, inside)])])
@@ -144,7 +163,12 @@ export function useSelectTool(stageRef: RefObject<Konva.Stage | null>) {
   }
 
   const finish = (e: PointerEvent<HTMLElement>) => {
-    if (gestureRef.current?.pointerId !== e.pointerId) return
+    const gesture = gestureRef.current
+    if (gesture?.pointerId !== e.pointerId) return
+    // A click (not a drag) on a locked element: offer to unlock it.
+    if (gesture.kind === 'marquee' && gesture.lockedId && !gesture.dragged && e.type === 'pointerup') {
+      useUiStore.getState().setLockedHint(gesture.lockedId)
+    }
     gestureRef.current = null
     setMarquee(null)
   }

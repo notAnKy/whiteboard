@@ -2,6 +2,7 @@ import { Copy, Download, X } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { canvasToPng, renderToCanvas } from '../lib/exportImage'
 import { svgToPdf } from '../lib/exportPdf'
+import { framesInOrder } from '../lib/frames'
 import { boardToSvg } from '../lib/exportSvg'
 import { datedName, downloadBlob } from '../lib/fileActions'
 import { useElementsStore } from '../store/elementsStore'
@@ -50,10 +51,23 @@ function ExportContent() {
   const [format, setFormat] = useState<Format>('png')
   const [background, setBackground] = useState(true)
   const [onlySelected, setOnlySelected] = useState(hasSelection)
+  // Frames can be exported on their own. Opened from a frame's Export button, it starts on that frame.
+  const frames = framesInOrder(useElementsStore.getState().elements)
+  const [frameId, setFrameId] = useState<string | null>(() => {
+    const preset = useUiStore.getState().exportFrameId
+    useUiStore.setState({ exportFrameId: null })
+    return preset
+  })
+  const frame = frames.find((f) => f.id === frameId)
+  /** A frame's file is named after it (characters files can't have are left out); otherwise the dated board name. */
+  const fileName = (extension: string) => {
+    const name = frame?.text.replace(/[\\/:*?"<>|]+/g, '').trim()
+    return name ? `${name}${extension}` : datedName(extension)
+  }
   const [scale, setScale] = useState(2)
   const [busy, setBusy] = useState(false)
 
-  const options = { background, onlySelected: onlySelected && hasSelection, scale }
+  const options = { background, onlySelected: !frame && onlySelected && hasSelection, scale, frameId: frame?.id ?? null }
   // All three formats are made from this SVG, so the preview shows exactly what you get.
   const vector = boardToSvg(options)
   const preview = vector && `data:image/svg+xml;charset=utf-8,${encodeURIComponent(vector.svg)}`
@@ -67,17 +81,17 @@ function ExportContent() {
     if (format === 'png') {
       const canvas = await renderToCanvas(options)
       if (!canvas) return
-      downloadBlob(await canvasToPng(canvas), datedName('.png'))
+      downloadBlob(await canvasToPng(canvas), fileName('.png'))
       return done('Picture saved to your downloads')
     }
     if (!vector) return
     if (format === 'svg') {
-      downloadBlob(new Blob([vector.svg], { type: 'image/svg+xml' }), datedName('.svg'))
+      downloadBlob(new Blob([vector.svg], { type: 'image/svg+xml' }), fileName('.svg'))
       return done('SVG saved to your downloads')
     }
     setBusy(true)
     try {
-      downloadBlob(await svgToPdf(vector.svg, vector.width, vector.height), datedName('.pdf'))
+      downloadBlob(await svgToPdf(vector.svg, vector.width, vector.height), fileName('.pdf'))
       done('PDF saved to your downloads')
     } catch {
       showToast("Couldn't make the PDF. Try SVG or PNG instead.")
@@ -146,7 +160,25 @@ function ExportContent() {
           <p className="mt-1.5 text-xs leading-snug text-neutral-500">{FORMATS.find((f) => f.id === format)?.hint}</p>
         </div>
         <Toggle label="Background" checked={background} onChange={setBackground} />
-        {hasSelection && <Toggle label="Only selected" checked={onlySelected} onChange={setOnlySelected} />}
+        {frames.length > 0 && (
+          <label className="flex items-center justify-between gap-3 text-sm text-neutral-700">
+            Area
+            <select
+              aria-label="Area to export"
+              value={frame?.id ?? ''}
+              onChange={(e) => setFrameId(e.target.value || null)}
+              className="h-8 max-w-36 min-w-0 flex-1 rounded-md border border-neutral-200 bg-white px-2 text-sm text-neutral-800"
+            >
+              <option value="">Whole board</option>
+              {frames.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.text || 'Frame'}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {hasSelection && !frame && <Toggle label="Only selected" checked={onlySelected} onChange={setOnlySelected} />}
         {format === 'png' && (
           <div className="flex items-center justify-between text-sm text-neutral-700">
             Size

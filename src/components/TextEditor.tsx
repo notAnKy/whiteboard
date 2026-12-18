@@ -1,6 +1,6 @@
 import { type KeyboardEvent, useEffect, useRef } from 'react'
 import { worldToScreen } from '../lib/camera'
-import { type Box, hasLabel, isLinear, isShape } from '../lib/elements'
+import { type Box, frameTitleOffset, hasLabel, isLinear, isShape } from '../lib/elements'
 import { labelBox as lineLabelBox, nextSlot } from '../lib/lineLabels'
 import {
   CELL_PADDING,
@@ -104,6 +104,18 @@ export function TextEditor() {
         }
         if (next) setEditingCell(next)
       },
+    }
+  } else if (element.type === 'frame') {
+    // A frame's name, typed where it shows: above the frame.
+    const offset = frameTitleOffset(element)
+    spec = {
+      frame: elementFrame as EditorSpec['frame'],
+      text: element.text,
+      area: { x: 0, y: -offset, width: Math.max(element.width, 160), height: element.fontSize * LINE_HEIGHT },
+      align: 'left',
+      bold: false,
+      wrap: false,
+      onChange: (text) => updateElement(element.id, { text }),
     }
   } else if (isShape(element)) {
     let area = { x: 0, y: 0, width: element.width + element.fontSize, height: element.height }

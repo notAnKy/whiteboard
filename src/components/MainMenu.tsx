@@ -6,6 +6,7 @@ import {
   Keyboard,
   LayoutTemplate,
   Link2,
+  LockOpen,
   Menu,
   Monitor,
   Moon,
@@ -16,7 +17,9 @@ import {
 } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { clearBoard, openBoardPicker, saveBoard, saveBoardAs } from '../lib/fileActions'
+import { isLocked } from '../lib/elements'
 import { installApp, useInstallStore } from '../lib/install'
+import { unlockAll } from '../lib/lock'
 import { useElementsStore } from '../store/elementsStore'
 import { hasUnsavedChanges, useFileStore } from '../store/fileStore'
 import { type ThemeSetting, useSettingsStore } from '../store/settingsStore'
@@ -101,6 +104,7 @@ export function MainMenu() {
   const rootRef = useRef<HTMLDivElement>(null)
   const fileName = useFileStore((s) => s.name)
   const canInstall = useInstallStore((s) => s.prompt !== null)
+  const lockedCount = useElementsStore((s) => s.elements.filter(isLocked).length)
 
   // Close when clicking anywhere else or pressing Esc.
   useEffect(() => {
@@ -154,6 +158,9 @@ export function MainMenu() {
           <MenuItem icon={<Link2 size={16} />} label="Share link…" onClick={pick(() => ui.setShareOpen(true))} />
           <div className="my-1 h-px bg-neutral-200" />
           <MenuItem icon={<LayoutTemplate size={16} />} label="Templates…" onClick={pick(() => ui.setTemplatesOpen(true))} />
+          {lockedCount > 0 && (
+            <MenuItem icon={<LockOpen size={16} />} label={`Unlock everything (${lockedCount})`} onClick={pick(unlockAll)} />
+          )}
           <MenuItem icon={<Trash2 size={16} />} label="Clear board" onClick={pick(clearBoard)} />
           <MenuItem icon={<Keyboard size={16} />} label="Keyboard shortcuts" keys="?" onClick={pick(() => ui.setHelpOpen(true))} />
           <div className="my-1 h-px bg-neutral-200" />

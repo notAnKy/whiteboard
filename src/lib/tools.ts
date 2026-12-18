@@ -1,7 +1,7 @@
 import type { PathShapeType } from './elements'
 
 /** Tools that make an element by dragging. */
-export type DrawingTool = 'rectangle' | 'diamond' | 'ellipse' | 'sticky' | 'table' | 'arrow' | 'line' | 'pen' | PathShapeType
+export type DrawingTool = 'rectangle' | 'diamond' | 'ellipse' | 'sticky' | 'table' | 'arrow' | 'line' | 'pen' | 'frame' | PathShapeType
 export type Tool = 'hand' | 'select' | 'text' | 'eraser' | DrawingTool
 
 export function isDrawingTool(tool: Tool): tool is DrawingTool {
@@ -28,6 +28,7 @@ export const TOOL_SHORTCUTS: Record<string, Tool> = {
   s: 'sticky',
   '8': 'sticky',
   b: 'table',
+  f: 'frame',
   p: 'pen',
   '9': 'pen',
   e: 'eraser',

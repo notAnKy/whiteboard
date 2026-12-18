@@ -15,6 +15,8 @@ import { useSettingsStore } from '../store/settingsStore'
 import { redo, undo } from '../store/historyStore'
 import { useUiStore } from '../store/uiStore'
 import { toggleTheme } from '../lib/theme'
+import { lockSelection } from '../lib/lock'
+import { stepFrame } from '../lib/frameNavigation'
 
 /** Ctrl + Shift + arrow key: line up the selection on that side. */
 const ALIGN_KEYS: Record<string, Alignment> = {
@@ -62,6 +64,8 @@ function zoomToElements(elements: BoardElement[], maxZoom: number) {
  * - Esc: drop the selection. ?: show all shortcuts
  * - Ctrl + S: save into the board's file (even while typing). Ctrl + Shift + S: save as a new file
  * - Ctrl + F: find text on the board
+ * - Page Down / Page Up: go to the next / previous frame
+ * - Ctrl + Shift + L: lock the selection (click a locked element to unlock it)
  * - Ctrl + O: open a file. Ctrl + Shift + E: export an image
  */
 export function useEditShortcuts() {
@@ -115,6 +119,9 @@ export function useEditShortcuts() {
         } else if (e.key === "'") {
           e.preventDefault()
           useSettingsStore.getState().toggleSnapToGrid()
+        } else if (key === 'l' && e.shiftKey) {
+          e.preventDefault()
+          lockSelection()
         } else if (key === 'g') {
           e.preventDefault()
           if (e.shiftKey) ungroupSelection()
@@ -127,6 +134,12 @@ export function useEditShortcuts() {
           const up = e.code === 'BracketRight'
           store.reorderSelected(e.shiftKey ? (up ? 'front' : 'back') : up ? 'forward' : 'backward')
         }
+        return
+      }
+      // Frames, like slides.
+      if (e.key === 'PageDown' || e.key === 'PageUp') {
+        e.preventDefault()
+        stepFrame(e.key === 'PageDown' ? 1 : -1)
         return
       }
       if (e.altKey && e.shiftKey && e.code === 'KeyD') {

@@ -30,7 +30,8 @@ export function findBindTarget(
 ): BoxElement | undefined {
   const margin = BIND_DISTANCE / zoom
   const found = elements.findLast(
-    (el) => isBox(el) && !exclude.includes(el.id) && pointInElementBox(el, point, margin),
+    // Not frames: an arrow drawn inside a frame shouldn't attach to the frame itself.
+    (el) => isBox(el) && el.type !== 'frame' && !exclude.includes(el.id) && pointInElementBox(el, point, margin),
   )
   return found && isBox(found) ? found : undefined
 }

@@ -46,6 +46,8 @@ const SETTINGS: Record<ElementKind, StyleKey[]> = {
   cylinder: OUTLINED,
   hexagon: OUTLINED,
   actor: OUTLINED,
+  // A frame is just a named area: nothing to style.
+  frame: [],
 }
 
 /** What each tool makes, so the panel can show its settings before anything is drawn. */
@@ -65,6 +67,7 @@ const TOOL_KINDS: Partial<Record<Tool, ElementKind>> = {
   cylinder: 'cylinder',
   hexagon: 'hexagon',
   actor: 'actor',
+  frame: 'frame',
 }
 
 export function toolKind(tool: Tool): ElementKind | undefined {

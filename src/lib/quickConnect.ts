@@ -27,7 +27,7 @@ export type Connectable = (ShapeElement & { type: Exclude<ShapeElement['type'], 
 
 /** Shapes, sticky notes and tables get + buttons; text, lines, pen strokes and images don't. */
 export function isConnectable(el: BoardElement | undefined): el is Connectable {
-  return !!el && ((el.type !== 'text' && 'text' in el) || el.type === 'table')
+  return !!el && ((el.type !== 'text' && el.type !== 'frame' && 'text' in el) || el.type === 'table')
 }
 
 /** Where the four + buttons go: the middle of each side of the shape's box, a little outside it. */

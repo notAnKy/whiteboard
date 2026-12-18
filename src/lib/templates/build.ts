@@ -72,7 +72,7 @@ export function shape(
   o: Common = {},
 ): ShapeElement {
   const el: ShapeElement = { ...base(o), id: nextId(), type, x, y, width, height, rotation: 0, text: label, fontSize: o.fontSize ?? 18 }
-  if (label) el.height = Math.max(height, minHeightForLabel(el as ShapeElement & { type: Exclude<ShapeType, 'text'> }))
+  if (label) el.height = Math.max(height, minHeightForLabel(el as ShapeElement & { type: Exclude<ShapeType, 'text' | 'frame'> }))
   return el
 }
 
