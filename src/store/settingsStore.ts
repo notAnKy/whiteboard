@@ -15,10 +15,11 @@ const KEY = 'whiteboard-settings'
 function load(): Settings {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>
-    const theme = saved.theme === 'light' || saved.theme === 'dark' ? saved.theme : 'system'
+    // Light on a first visit; after that, whatever was picked (dark, or follow the computer).
+    const theme = saved.theme === 'dark' || saved.theme === 'system' ? saved.theme : 'light'
     return { snapToGrid: saved.snapToGrid === true, theme }
   } catch {
-    return { snapToGrid: false, theme: 'system' }
+    return { snapToGrid: false, theme: 'light' }
   }
 }
 
